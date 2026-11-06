@@ -166,7 +166,7 @@ const manifest = {
     repo: 'https://github.com/mattpocock/skills',
     version: pluginJson.version,
     license: 'MIT',
-    syncedFromCommit: process.env.UPSTREAM_COMMIT ?? '49dd158d1076134a641b33efb035946536778336',
+    syncedFromCommit: process.env.UPSTREAM_COMMIT ?? '4ae2317ddb22b046e26455e4f9c9b3aaaf62212d',
     syncedAt: new Date().toISOString().slice(0, 10),
   },
   invocationPolicy: {
