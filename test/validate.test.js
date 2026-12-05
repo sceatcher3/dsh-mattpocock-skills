@@ -36,17 +36,15 @@ function walkFiles(dir, base = dir, out = []) {
   return out
 }
 
-/** Temporary repository copy with a fresh git index; shell helpers get mode 100755 unless execBits is false. */
+/** Temporary repository copy with a fresh git index; shell helpers get mode 100755 unless execBits is false. The mode is normalised explicitly in both branches, so the fixture behaves the same on every platform. */
 function repoCopy(t, { mutate, execBits = true } = {}) {
   const root = tempRoot(t, 'dsh-mattpocock-validate-')
   cpSync(repoRoot, root, { recursive: true, filter: (src) => !['.git', 'node_modules', '.scratch'].includes(basename(src)) })
   if (mutate) mutate(root)
   git(root, ['init', '-q'])
   git(root, ['add', '-A'])
-  if (execBits) {
-    const sh = walkFiles(root).filter((file) => file.endsWith('.sh'))
-    if (sh.length > 0) git(root, ['update-index', '--chmod=+x', '--', ...sh])
-  }
+  const sh = walkFiles(root).filter((file) => file.endsWith('.sh'))
+  if (sh.length > 0) git(root, ['update-index', execBits ? '--chmod=+x' : '--chmod=-x', '--', ...sh])
   return root
 }
 
@@ -206,6 +204,8 @@ test('fails on broken relative links in skill bodies', async (t) => {
 test('fails when shell helpers are not executable in the git index', async (t) => {
   await t.test('mode 100644 in the index', (t) => {
     const root = repoCopy(t, { execBits: false })
+    const modes = git(root, ['ls-files', '-s'])
+    assert.match(modes, /100644 [0-9a-f]+ 0\tskills\/engineering\/wizard\/template\.sh/)
     const result = runValidate(root)
     assert.equal(result.status, 1)
     assert.match(result.stderr, /skills\/engineering\/wizard\/template\.sh: git index mode 100644, expected 100755/)

@@ -4,9 +4,15 @@
 
 **Blocked by:** None（可立即开始）
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] repoCopy 对 execBits 两种取值都显式规范化 index 模式
-- [ ] execBits:false 子测试含 index 模式断言
-- [ ] npm test 全绿（105+），node tools/validate.mjs OK
-- [ ] skills/、i18n/、manifest、package.json 零改动；零新依赖
+- [x] repoCopy 对 execBits 两种取值都显式规范化 index 模式
+- [x] execBits:false 子测试含 index 模式断言
+- [x] npm test 全绿（105+），node tools/validate.mjs OK
+- [x] skills/、i18n/、manifest、package.json 零改动；零新依赖
+
+## Comments
+
+- 修复：`test/validate.test.js` 的 `repoCopy` 对 `execBits` 两种取值都显式 `git update-index --chmod=+x/-x` 规范化 `.sh` 的 index 模式（平台无关）；`mode 100644 in the index` 子测试新增 `git ls-files -s` 的 100644 模式断言，原有断言全部保留。
+- 验证：`npm test` → 105 pass / 0 fail；`node tools/validate.mjs` → `validate: OK (27 skills)`。
+- 改动范围：仅 `test/validate.test.js` 与本工单文件；skills/、i18n/、manifest、package.json 零改动，零新依赖。
