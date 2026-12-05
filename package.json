@@ -26,7 +26,8 @@
     "tools/*.mjs"
   ],
   "scripts": {
-    "manifest": "node tools/build-manifest.mjs"
+    "manifest": "node tools/build-manifest.mjs",
+    "test": "node --test"
   },
   "repository": {
     "type": "git",

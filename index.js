@@ -11,15 +11,15 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const skillsRoot = join(here, 'skills')
-const manifestPath = join(skillsRoot, 'index.json')
+const defaultSkillsRoot = join(here, 'skills')
 
 const PROVIDER_NAME = 'mattpocock-skills'
 const SOURCE = 'mattpocock-skills'
 const BUNDLED_RANK = 600
 const SKILL_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
-function loadManifest() {
+function loadManifest(skillsRoot) {
+  const manifestPath = join(skillsRoot, 'index.json')
   let manifest
   try {
     manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
@@ -44,10 +44,6 @@ function loadManifest() {
   return manifest
 }
 
-const manifest = loadManifest()
-const entriesByName = new Map(manifest.skills.map((entry) => [entry.name, entry]))
-const bodies = new Map()
-
 function stripFrontmatter(text) {
   if (!text.startsWith('---\n')) return text
   const end = text.indexOf('\n---\n', 3)
@@ -58,7 +54,7 @@ function displayDescription(entry) {
   return entry.descriptionZh ?? entry.description
 }
 
-function candidateFor(entry) {
+function candidateFor(entry, skillsRoot) {
   const dir = join(skillsRoot, entry.dir)
   return {
     name: entry.name,
@@ -73,39 +69,55 @@ function candidateFor(entry) {
   }
 }
 
-const candidates = manifest.skills.map(candidateFor)
-
-const provider = {
-  name: PROVIDER_NAME,
-  // Async on purpose: the registry wraps list() with waitWithAbort(promise, signal),
-  // which calls .then() on the returned value. A plain array rejects that wrapper and
-  // the provider is silently skipped whenever the caller passes an AbortSignal.
-  async list() {
-    return candidates
-  },
-  async get(candidate) {
-    const entry = entriesByName.get(candidate.name)
-    if (entry === undefined) return undefined
-    let content = bodies.get(entry.dir)
-    if (content === undefined) {
-      const file = join(skillsRoot, entry.dir, 'SKILL.md')
-      content = stripFrontmatter(await readFile(file, 'utf8'))
-      bodies.set(entry.dir, content)
-    }
-    const dir = join(skillsRoot, entry.dir)
-    return {
-      name: entry.name,
-      description: displayDescription(entry),
-      ...(entry.whenToUse === undefined ? {} : { whenToUse: entry.whenToUse }),
-      invocation: entry.invocation ?? { modelInvocable: true, userInvocable: true },
-      source: SOURCE,
-      provider: PROVIDER_NAME,
-      path: join(dir, 'SKILL.md'),
-      resourceBase: { kind: 'directory', path: dir },
-      content,
-    }
-  },
+function buildProvider(skillsRoot) {
+  const manifest = loadManifest(skillsRoot)
+  const entriesByName = new Map(manifest.skills.map((entry) => [entry.name, entry]))
+  const bodies = new Map()
+  const candidates = manifest.skills.map((entry) => candidateFor(entry, skillsRoot))
+  const provider = {
+    name: PROVIDER_NAME,
+    // Async on purpose: the registry wraps list() with waitWithAbort(promise, signal),
+    // which calls .then() on the returned value. A plain array rejects that wrapper and
+    // the provider is silently skipped whenever the caller passes an AbortSignal.
+    async list() {
+      return candidates
+    },
+    async get(candidate) {
+      const entry = entriesByName.get(candidate.name)
+      if (entry === undefined) return undefined
+      let content = bodies.get(entry.dir)
+      if (content === undefined) {
+        const file = join(skillsRoot, entry.dir, 'SKILL.md')
+        content = stripFrontmatter(await readFile(file, 'utf8'))
+        bodies.set(entry.dir, content)
+      }
+      const dir = join(skillsRoot, entry.dir)
+      return {
+        name: entry.name,
+        description: displayDescription(entry),
+        ...(entry.whenToUse === undefined ? {} : { whenToUse: entry.whenToUse }),
+        invocation: entry.invocation ?? { modelInvocable: true, userInvocable: true },
+        source: SOURCE,
+        provider: PROVIDER_NAME,
+        path: join(dir, 'SKILL.md'),
+        resourceBase: { kind: 'directory', path: dir },
+        content,
+      }
+    },
+  }
+  return { provider, manifest }
 }
+
+/**
+ * Internal factory: build the skill provider against a skills root. Defaults to
+ * the vendored skills shipped with this package; tests point it at fixture trees
+ * in temporary directories. Throws synchronously when the manifest is invalid.
+ */
+export function createProvider(skillsRoot = defaultSkillsRoot) {
+  return buildProvider(skillsRoot).provider
+}
+
+const { provider, manifest } = buildProvider(defaultSkillsRoot)
 
 /** Cordis plugin name. */
 export const name = 'mattpocock-skills'
@@ -118,5 +130,5 @@ export const inject = ['skills']
  */
 export function apply(ctx) {
   ctx.skills.registerProvider(() => provider)
-  ctx.logger.info(`[dsh-mattpocock-skills] registered ${candidates.length} skills (upstream ${manifest.upstream?.version ?? 'unknown'})`)
+  ctx.logger.info(`[dsh-mattpocock-skills] registered ${manifest.skills.length} skills (upstream ${manifest.upstream?.version ?? 'unknown'})`)
 }
