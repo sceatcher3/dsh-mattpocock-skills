@@ -1,41 +1,39 @@
 // Regenerate skills/index.json from the skill folders shipped in this package.
 // Use after adding, removing, or renaming a skill folder, or after editing a
 // SKILL.md frontmatter. Network sync of upstream content is a separate step.
+// Usage: node tools/build-manifest.mjs [package-root]
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {
+  NAME_RE,
+  SkillMetaError,
+  parseFrontmatter as parseSharedFrontmatter,
+  loadDescriptions as loadSharedDescriptions,
+  requireDescriptions as requireSharedDescriptions,
+} from './skill-meta.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const root = join(here, '..')
+const root = process.argv[2] ?? join(here, '..')
 const skillsRoot = join(root, 'skills')
 const manifestPath = join(skillsRoot, 'index.json')
 const i18nPath = join(root, 'i18n', 'zh.json')
 
 const BUCKETS = ['engineering', 'productivity']
-const NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-const KNOWN_KEYS = new Set(['name', 'description', 'disable-model-invocation', 'argument-hint', 'metadata'])
 
-function unquote(raw) {
-  const value = raw.trim()
-  if (value.startsWith('"') && value.endsWith('"')) return JSON.parse(value)
-  if (value.startsWith("'") && value.endsWith("'")) return value.slice(1, -1).replace(/''/g, "'")
-  return value
+// The shared library throws coded SkillMetaErrors; this script's frozen dialect
+// is a plain Error carrying the library message, so adapt only those.
+function meta(fn) {
+  try {
+    return fn()
+  } catch (error) {
+    if (error instanceof SkillMetaError) throw new Error(error.message)
+    throw error
+  }
 }
 
 function parseFrontmatter(file) {
-  const text = readFileSync(file, 'utf8')
-  if (!text.startsWith('---\n')) throw new Error(`${file}: missing leading '---'`)
-  const end = text.indexOf('\n---\n', 3)
-  if (end === -1) throw new Error(`${file}: missing closing '---'`)
-  const fields = new Map()
-  for (const line of text.slice(4, end).split('\n')) {
-    if (line === '' || line.startsWith('#') || line.startsWith(' ')) continue
-    const match = /^([A-Za-z0-9_-]+):(.*)$/.exec(line)
-    if (match === null) throw new Error(`${file}: unparseable frontmatter line ${JSON.stringify(line)}`)
-    if (!KNOWN_KEYS.has(match[1])) throw new Error(`${file}: unexpected frontmatter key '${match[1]}'`)
-    fields.set(match[1], unquote(match[2]))
-  }
-  return fields
+  return meta(() => parseSharedFrontmatter(readFileSync(file, 'utf8'), file)).fields
 }
 
 function collect() {
@@ -67,28 +65,11 @@ function collect() {
 }
 
 function loadDescriptions() {
-  let parsed
-  try {
-    parsed = JSON.parse(readFileSync(i18nPath, 'utf8'))
-  } catch (error) {
-    throw new Error(`${i18nPath}: ${error instanceof Error ? error.message : String(error)}`)
-  }
-  const skills = parsed?.skills
-  if (skills === null || typeof skills !== 'object' || Array.isArray(skills)) {
-    throw new Error(`${i18nPath}: "skills" must be an object keyed by skill name`)
-  }
-  return skills
+  return meta(() => loadSharedDescriptions(i18nPath))
 }
 
 function requireDescriptions(entries, descriptions) {
-  const names = new Set(entries.map((entry) => entry.name))
-  const missing = entries
-    .filter((entry) => typeof descriptions[entry.name] !== 'string' || descriptions[entry.name].trim() === '')
-    .map((entry) => entry.name)
-  const unknown = Object.keys(descriptions).filter((name) => !names.has(name))
-  if (missing.length > 0) throw new Error(`${i18nPath}: missing Chinese description for: ${missing.join(', ')}`)
-  if (unknown.length > 0) throw new Error(`${i18nPath}: entries for skills that do not ship: ${unknown.join(', ')}`)
-  return new Map(entries.map((entry) => [entry.name, descriptions[entry.name].trim()]))
+  return meta(() => requireSharedDescriptions(entries, descriptions, i18nPath))
 }
 
 const previous = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : undefined

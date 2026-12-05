@@ -1,0 +1,194 @@
+/**
+ * Build CLI fixture tests (ticket 02, seam S2).
+ * Seam: `node tools/build-manifest.mjs [package-root]` run as a subprocess —
+ * exit code, stderr and the bytes of the produced manifest. Fixtures live in
+ * temporary directories; the real skills/ and i18n/ are only ever read.
+ */
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+
+const repoRoot = fileURLToPath(new URL('..', import.meta.url))
+const script = join(repoRoot, 'tools', 'build-manifest.mjs')
+
+function runBuild(root) {
+  return spawnSync(process.execPath, [script, root], { encoding: 'utf8' })
+}
+
+/** Temporary package root: package.json + i18n/zh.json + skills tree + optional previous manifest. */
+function fixturePackage(t, { skills = {}, zh = { skills: {} }, manifest, packageName = 'fixture-bundle' } = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-mattpocock-build-test-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: packageName }, null, 2) + '\n')
+  mkdirSync(join(root, 'i18n'), { recursive: true })
+  writeFileSync(join(root, 'i18n', 'zh.json'), JSON.stringify(zh, null, 2) + '\n')
+  for (const [rel, content] of Object.entries(skills)) {
+    const file = join(root, 'skills', rel)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, content)
+  }
+  if (manifest !== undefined) {
+    mkdirSync(join(root, 'skills'), { recursive: true })
+    writeFileSync(join(root, 'skills', 'index.json'), JSON.stringify(manifest, null, 2) + '\n')
+  }
+  return root
+}
+
+function skillMd(name, extra = '') {
+  return `---\nname: ${name}\ndescription: ${name} English description.\n${extra}---\n${name} body.\n`
+}
+
+test('rebuilds the real repository manifest byte-for-byte (fixture copy, twice)', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-mattpocock-build-real-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  cpSync(join(repoRoot, 'skills'), join(root, 'skills'), { recursive: true })
+  cpSync(join(repoRoot, 'i18n'), join(root, 'i18n'), { recursive: true })
+  cpSync(join(repoRoot, 'package.json'), join(root, 'package.json'))
+  const expected = readFileSync(join(repoRoot, 'skills', 'index.json'))
+  for (const pass of ['first', 'second']) {
+    const result = runBuild(root)
+    assert.equal(result.status, 0, `${pass}: ${result.stderr}`)
+    assert.ok(result.stdout.includes(join(root, 'skills', 'index.json')), `${pass}: wrote the fixture manifest`)
+    assert.ok(readFileSync(join(root, 'skills', 'index.json')).equals(expected), `${pass}: byte-identical to the committed manifest`)
+  }
+})
+
+test('keeps the established order and appends new skills alphabetically', (t) => {
+  const upstream = { repo: 'https://github.com/mattpocock/skills', version: '9.9.9', license: 'MIT', syncedFromCommit: 'abc123', syncedAt: '2020-01-01' }
+  const root = fixturePackage(t, {
+    skills: {
+      'engineering/alpha/SKILL.md': skillMd('alpha'),
+      'engineering/beta/SKILL.md': skillMd('beta'),
+      'productivity/gamma/SKILL.md': skillMd('gamma'),
+      'productivity/delta/SKILL.md': skillMd('delta'),
+    },
+    zh: { skills: { alpha: '阿尔法。', beta: '贝塔。', gamma: '伽马。', delta: '德尔塔。' } },
+    manifest: { upstream, skills: [{ name: 'beta' }, { name: 'alpha' }] },
+  })
+  const result = runBuild(root)
+  assert.equal(result.status, 0, result.stderr)
+  const manifest = JSON.parse(readFileSync(join(root, 'skills', 'index.json'), 'utf8'))
+  assert.deepEqual(manifest.skills.map((s) => s.name), ['beta', 'alpha', 'delta', 'gamma'])
+  assert.equal(manifest.count, 4)
+  assert.deepEqual(manifest.upstream, upstream)
+})
+
+test('fresh build emits the frozen manifest shape in bucket then alphabetical order', (t) => {
+  const root = fixturePackage(t, {
+    skills: {
+      'productivity/zeta/SKILL.md': skillMd('zeta'),
+      'engineering/alpha/SKILL.md': skillMd('alpha', 'disable-model-invocation: true\nargument-hint: <target>\n'),
+      'engineering/beta/SKILL.md': skillMd('beta'),
+    },
+    zh: { skills: { alpha: '阿尔法。', beta: '贝塔。', zeta: '泽塔。' } },
+  })
+  const result = runBuild(root)
+  assert.equal(result.status, 0, result.stderr)
+  const invocation = { modelInvocable: true, userInvocable: true }
+  const expected = {
+    name: 'fixture-bundle',
+    upstream: { repo: 'https://github.com/mattpocock/skills', license: 'MIT' },
+    invocationPolicy: {
+      modelInvocable: true,
+      userInvocable: true,
+      note: 'All shipped skills are both model- and user-invocable; upstream disable-model-invocation is recorded in upstreamModelInvocable.',
+    },
+    count: 3,
+    skills: [
+      {
+        name: 'alpha', bucket: 'engineering', dir: 'engineering/alpha',
+        description: 'alpha English description.', descriptionZh: '阿尔法。',
+        invocation, upstreamModelInvocable: false, argumentHint: '<target>',
+      },
+      {
+        name: 'beta', bucket: 'engineering', dir: 'engineering/beta',
+        description: 'beta English description.', descriptionZh: '贝塔。',
+        invocation, upstreamModelInvocable: true,
+      },
+      {
+        name: 'zeta', bucket: 'productivity', dir: 'productivity/zeta',
+        description: 'zeta English description.', descriptionZh: '泽塔。',
+        invocation, upstreamModelInvocable: true,
+      },
+    ],
+  }
+  assert.equal(readFileSync(join(root, 'skills', 'index.json'), 'utf8'), JSON.stringify(expected, null, 2) + '\n')
+})
+
+test('fails with readable errors for invalid skill metadata', async (t) => {
+  const cases = [
+    {
+      label: 'missing Chinese description',
+      skills: { 'engineering/alpha/SKILL.md': skillMd('alpha') },
+      zh: { skills: {} },
+      message: /missing Chinese description for: alpha/,
+    },
+    {
+      label: 'Chinese description for a skill that does not ship',
+      skills: { 'engineering/alpha/SKILL.md': skillMd('alpha') },
+      zh: { skills: { alpha: '阿尔法。', ghost: '幽灵。' } },
+      message: /entries for skills that do not ship: ghost/,
+    },
+    {
+      label: 'frontmatter name differs from folder',
+      skills: { 'engineering/alpha/SKILL.md': skillMd('other') },
+      zh: { skills: { alpha: '阿尔法。' } },
+      message: /name 'other' differs from folder 'alpha'/,
+    },
+    {
+      label: 'missing leading frontmatter delimiter',
+      skills: { 'engineering/alpha/SKILL.md': 'name: alpha\n' },
+      zh: { skills: { alpha: '阿尔法。' } },
+      message: /missing leading '---'/,
+    },
+    {
+      label: 'missing closing frontmatter delimiter',
+      skills: { 'engineering/alpha/SKILL.md': '---\nname: alpha\n' },
+      zh: { skills: { alpha: '阿尔法。' } },
+      message: /missing closing '---'/,
+    },
+    {
+      label: 'unparseable frontmatter line',
+      skills: { 'engineering/alpha/SKILL.md': '---\nname: alpha\nno colon here\n---\nbody\n' },
+      zh: { skills: { alpha: '阿尔法。' } },
+      message: /unparseable frontmatter line "no colon here"/,
+    },
+    {
+      label: 'unexpected frontmatter key',
+      skills: { 'engineering/alpha/SKILL.md': '---\nname: alpha\nbogus: x\n---\nbody\n' },
+      zh: { skills: { alpha: '阿尔法。' } },
+      message: /unexpected frontmatter key 'bogus'/,
+    },
+    {
+      label: 'invalid folder name',
+      skills: { 'engineering/Not_Valid/SKILL.md': skillMd('Not_Valid') },
+      zh: { skills: { Not_Valid: '非法。' } },
+      message: /folder name is not a valid skill name/,
+    },
+    {
+      label: 'missing English description',
+      skills: { 'engineering/alpha/SKILL.md': '---\nname: alpha\n---\nbody\n' },
+      zh: { skills: { alpha: '阿尔法。' } },
+      message: /missing description/,
+    },
+    {
+      label: 'no skills found',
+      skills: {},
+      zh: { skills: {} },
+      message: /no skills found/,
+    },
+  ]
+  for (const c of cases) {
+    await t.test(c.label, (t) => {
+      const root = fixturePackage(t, { skills: c.skills, zh: c.zh })
+      const result = runBuild(root)
+      assert.equal(result.status, 1)
+      assert.match(result.stderr, c.message)
+      assert.ok(!existsSync(join(root, 'skills', 'index.json')), 'no manifest written on failure')
+    })
+  }
+})

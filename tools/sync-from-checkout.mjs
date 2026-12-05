@@ -6,6 +6,13 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {
+  NAME_RE,
+  SkillMetaError,
+  parseFrontmatter as parseSharedFrontmatter,
+  loadDescriptions as loadSharedDescriptions,
+  requireDescriptions as requireSharedDescriptions,
+} from './skill-meta.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const upstreamRoot = process.argv[2]
@@ -17,8 +24,6 @@ if (upstreamRoot === undefined) {
 }
 
 const SKIP_DIRS = new Set(['agents', '.git', 'node_modules'])
-const NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-const KNOWN_KEYS = new Set(['name', 'description', 'disable-model-invocation', 'argument-hint', 'metadata'])
 const LINK_RE = /\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
 
 function fail(message) {
@@ -27,35 +32,22 @@ function fail(message) {
   throw new Error(message)
 }
 
-function unquote(raw) {
-  const value = raw.trim()
-  if (value.startsWith('"') && value.endsWith('"')) return JSON.parse(value)
-  if (value.startsWith("'") && value.endsWith("'")) return value.slice(1, -1).replace(/''/g, "'")
-  return value
+// The shared library throws coded SkillMetaErrors; this script's frozen dialect
+// reports them through fail() and names the delimiter explicitly.
+function meta(fn) {
+  try {
+    return fn()
+  } catch (error) {
+    if (error instanceof SkillMetaError) {
+      const delimiter = error.code === 'missing-leading-delimiter' || error.code === 'missing-closing-delimiter'
+      fail(error.message + (delimiter ? ' frontmatter delimiter' : ''))
+    }
+    throw error
+  }
 }
 
 function parseFrontmatter(file) {
-  const text = readFileSync(file, 'utf8')
-  if (!text.startsWith('---\n')) fail(`${file}: missing leading '---' frontmatter delimiter`)
-  const end = text.indexOf('\n---\n', 3)
-  if (end === -1) fail(`${file}: missing closing '---' frontmatter delimiter`)
-  const block = text.slice(4, end)
-  const body = text.slice(end + 5)
-  const fields = new Map()
-  for (const line of block.split('\n')) {
-    if (!line || line.startsWith('#')) continue
-    const match = /^([A-Za-z0-9_-]+):(.*)$/.exec(line)
-    if (!match) {
-      if (line.startsWith(' ')) continue // nested value (metadata.credits etc.)
-      fail(`${file}: unparseable frontmatter line ${JSON.stringify(line)}`)
-    }
-    const key = match[1]
-    const value = match[2].trim()
-    if (!KNOWN_KEYS.has(key)) fail(`${file}: unexpected frontmatter key '${key}'`)
-    if (value === '') { fields.set(key, ''); continue }
-    fields.set(key, unquote(value))
-  }
-  return { fields, body }
+  return meta(() => parseSharedFrontmatter(readFileSync(file, 'utf8'), file))
 }
 
 function listFiles(dir, base = dir, out = []) {
@@ -136,26 +128,11 @@ for (const entry of entries) {
 }
 
 function loadDescriptions() {
-  let parsed
-  try {
-    parsed = JSON.parse(readFileSync(i18nPath, 'utf8'))
-  } catch (error) {
-    fail(`${i18nPath}: ${error instanceof Error ? error.message : String(error)}`)
-  }
-  const skills = parsed?.skills
-  if (skills === null || typeof skills !== 'object' || Array.isArray(skills)) fail(`${i18nPath}: "skills" must be an object keyed by skill name`)
-  return skills
+  return meta(() => loadSharedDescriptions(i18nPath))
 }
 
 function requireDescriptions(entries, descriptions) {
-  const names = new Set(entries.map((entry) => entry.name))
-  const missing = entries
-    .filter((entry) => typeof descriptions[entry.name] !== 'string' || descriptions[entry.name].trim() === '')
-    .map((entry) => entry.name)
-  const unknown = Object.keys(descriptions).filter((name) => !names.has(name))
-  if (missing.length > 0) fail(`${i18nPath}: missing Chinese description for: ${missing.join(', ')}`)
-  if (unknown.length > 0) fail(`${i18nPath}: entries for skills that do not ship: ${unknown.join(', ')}`)
-  return new Map(entries.map((entry) => [entry.name, descriptions[entry.name].trim()]))
+  return meta(() => requireSharedDescriptions(entries, descriptions, i18nPath))
 }
 
 const descriptions = requireDescriptions(entries, loadDescriptions())
