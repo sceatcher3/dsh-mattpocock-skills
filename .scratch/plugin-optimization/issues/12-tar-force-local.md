@@ -12,4 +12,5 @@
 
 ## Comments
 
-- lead 实施：一词修复，本地 GNU tar 1.35 验证通过；CI 验证结果待 push 后补记。
+- lead 实施：一词修复，本地 GNU tar 1.35 验证通过。
+- CI 验证（lead 补记）：run 47554783922（commit 05b0ba9）ubuntu-latest 与 windows-latest 均 success；pack 冒烟 --force-local 生效。
