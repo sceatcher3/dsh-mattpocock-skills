@@ -43,7 +43,7 @@ jobs:
         shell: bash
         run: |
           tarball=$(npm pack --silent --pack-destination "$RUNNER_TEMP" | tail -n 1 | tr -d '\r')
-          tar -tzf "$RUNNER_TEMP/$tarball" | tr -d '\r' > "$RUNNER_TEMP/pack-contents.txt"
+          tar --force-local -tzf "$RUNNER_TEMP/$tarball" | tr -d '\r' > "$RUNNER_TEMP/pack-contents.txt"
           grep -q '^package/skills/index.json$' "$RUNNER_TEMP/pack-contents.txt"
           grep -q '^package/index.js$' "$RUNNER_TEMP/pack-contents.txt"
           grep -q '^package/package.json$' "$RUNNER_TEMP/pack-contents.txt"
