@@ -137,6 +137,7 @@ Where a skill mentions Claude Code conventions (`CLAUDE.md`, `.claude/`, sub-age
 
 ```sh
 npm run sync
+```
 
 One command re-syncs the vendored skills: it shallow-clones `https://github.com/mattpocock/skills` into a temporary directory, records the clone HEAD as the sync-point commit, copies the promoted skill folders (minus `agents/`), regenerates `skills/index.json`, and updates the sync point (commit and date) in `NOTICE.md`. The temporary clone is removed when the command finishes.
 
