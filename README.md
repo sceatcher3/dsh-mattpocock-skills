@@ -153,3 +153,20 @@ Review the diff, confirm that `skills/index.json` lists the expected skills, the
 ## License and attribution
 
 MIT. The skill instructions are Copyright (c) 2026 Matt Pocock, redistributed from [mattpocock/skills](https://github.com/mattpocock/skills) under the MIT License. The packaging code and icon are original contributions under the same license. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+
+## CI and upstream drift checks
+
+Two GitHub Actions workflows live in `.github/workflows/`:
+
+- `ci.yml` runs on every push and pull request: `npm test`, `npm run validate`, a manifest rebuild that must leave `skills/index.json` byte-identical (`node tools/build-manifest.mjs` then `git diff --exit-code -- skills/index.json`), and an `npm pack` smoke test that checks the tarball contains the manifest, the provider entry and `package.json`. It uses Node 24; the package has zero dependencies and no lockfile, so no install step runs.
+- `upstream-drift.yml` runs monthly (1st of the month, 06:00 UTC) and can be triggered manually via `workflow_dispatch`. It captures `git ls-remote <upstream> HEAD` and compares it with `upstream.syncedFromCommit` in `skills/index.json` using `tools/check-upstream-drift.mjs`. On drift it opens an issue listing the sync point, upstream HEAD and a compare link that covers the commit summary; if an open issue with the same title already exists, it comments there instead of opening a duplicate. It never opens a pull request: re-syncing stays a human-reviewed `npm run sync`. Permissions are minimal: `contents: read` for CI, `contents: read` plus `issues: write` for the drift workflow.
+
+The comparison itself is offline and unit-tested (`test/upstream-drift.test.js`, fixture files only). To dry-run it locally:
+
+```sh
+git ls-remote https://github.com/mattpocock/skills HEAD > upstream-head.txt
+node tools/check-upstream-drift.mjs upstream-head.txt
+```
+
+The command prints a JSON report (`drift`, sync point, upstream HEAD, compare URL, issue title and body) and exits 0 whether or not drift was found; bad input exits 1 with a readable error. `--manifest <path>` and `--report <path>` override the manifest location and write the report to a file.
+

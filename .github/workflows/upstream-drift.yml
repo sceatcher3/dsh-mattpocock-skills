@@ -1,0 +1,59 @@
+name: Upstream drift check
+
+on:
+  schedule:
+    # 06:00 UTC on the 1st of every month.
+    - cron: "0 6 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Capture upstream HEAD
+        run: |
+          repo=$(node -p "JSON.parse(require('node:fs').readFileSync('skills/index.json', 'utf8')).upstream.repo")
+          git ls-remote "$repo" HEAD > "$RUNNER_TEMP/upstream-head.txt"
+
+      - name: Compare upstream HEAD with the manifest sync point
+        run: node tools/check-upstream-drift.mjs "$RUNNER_TEMP/upstream-head.txt" --report "$RUNNER_TEMP/drift-report.json"
+
+      - name: Open or update the drift issue
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('node:fs');
+            const path = require('node:path');
+            const report = JSON.parse(fs.readFileSync(path.join(process.env.RUNNER_TEMP, 'drift-report.json'), 'utf8'));
+            if (!report.drift) {
+              core.info('No upstream drift: the sync point matches upstream HEAD.');
+              return;
+            }
+            const { owner, repo } = context.repo;
+            const openIssues = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: 'open', per_page: 100,
+            });
+            const existing = openIssues.find((issue) => !issue.pull_request && issue.title === report.title);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: existing.number, body: report.body,
+              });
+              core.info(`Updated existing drift issue #${existing.number}.`);
+            } else {
+              const created = await github.rest.issues.create({
+                owner, repo, title: report.title, body: report.body,
+              });
+              core.info(`Opened drift issue #${created.data.number}.`);
+            }

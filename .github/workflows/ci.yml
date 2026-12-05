@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # Zero runtime dependencies and no lockfile: npm scripts run without an
+      # install step; npm ci would fail and is deliberately not used.
+      - name: Unit tests
+        run: npm test
+
+      - name: Release validator
+        run: npm run validate
+
+      - name: Manifest rebuild must be byte-identical
+        run: |
+          node tools/build-manifest.mjs
+          git diff --exit-code -- skills/index.json
+
+      - name: Pack smoke test
+        run: |
+          tarball=$(npm pack --silent --pack-destination "$RUNNER_TEMP" | tail -n 1 | tr -d '\r')
+          tar -tzf "$RUNNER_TEMP/$tarball" | tr -d '\r' > "$RUNNER_TEMP/pack-contents.txt"
+          grep -q '^package/skills/index.json$' "$RUNNER_TEMP/pack-contents.txt"
+          grep -q '^package/index.js$' "$RUNNER_TEMP/pack-contents.txt"
+          grep -q '^package/package.json$' "$RUNNER_TEMP/pack-contents.txt"
