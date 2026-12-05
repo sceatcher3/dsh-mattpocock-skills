@@ -1,6 +1,6 @@
 /**
  * Upstream drift check CLI fixture tests (ticket 06, seam S2).
- * Seam: `node tools/check-upstream-drift.mjs <ls-remote-file> [--manifest <path>] [--report <path>]`
+ * Seam: `node tools/check-upstream-drift.mjs <ls-remote-file> [--manifest <path>] [--report <path>] [--commits <path>]`
  * run as a subprocess — exit code plus the JSON report on stdout, errors on
  * stderr. Fixtures: a copy of the real manifest with a pinned sync point,
  * plus simulated `git ls-remote <repo> HEAD` output. No network access.
@@ -155,4 +155,76 @@ test('rejects bad arguments and missing input files', async (t) => {
     assert.match(result.stderr, /drift: .*ls-remote/)
     assert.equal(result.stdout.trim(), '')
   })
+})
+// --- Commit summary (--commits, ticket 08 item 2) ---
+// The workflow saves the GitHub compare API response inside github-script;
+// the script only reads that file, so these fixtures stay offline. Expected
+// summary lines are hand-written literals from the agreed body format.
+const COMMITS_FIXTURE = {
+  commits: [
+    { sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', commit: { message: 'Add feature\n\nLonger explanation.', author: { name: 'Alice', date: '2026-12-01T10:00:00Z' } } },
+    { sha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', commit: { message: 'Fix bug', author: { name: 'Bob', date: '2026-12-02T11:30:00Z' } } },
+  ],
+}
+
+test('--commits adds a commit summary list and keeps the compare link', (t) => {
+  const f = fixture(t, { head: HEAD_COMMIT })
+  const commitsPath = join(f.root, 'commits.json')
+  writeFileSync(commitsPath, JSON.stringify(COMMITS_FIXTURE))
+  const result = runDrift([f.lsRemotePath, '--manifest', f.manifestPath, '--commits', commitsPath])
+  assert.equal(result.status, 0, result.stderr)
+  const report = JSON.parse(result.stdout)
+  assert.equal(report.drift, true)
+  assert.ok(report.body.includes('Commits since the sync point (2):'), 'body announces the summary list')
+  assert.ok(report.body.includes('- `aaaaaaa` Add feature (Alice, 2026-12-01)'), 'first commit summary line')
+  assert.ok(report.body.includes('- `bbbbbbb` Fix bug (Bob, 2026-12-02)'), 'second commit summary line')
+  assert.ok(!report.body.includes('Longer explanation.'), 'only the subject line is listed')
+  assert.ok(report.body.includes(report.compareUrl), 'compare link is kept')
+})
+
+test('without --commits the body stays link-only', (t) => {
+  const f = fixture(t, { head: HEAD_COMMIT })
+  const result = runDrift([f.lsRemotePath, '--manifest', f.manifestPath])
+  assert.equal(result.status, 0, result.stderr)
+  const report = JSON.parse(result.stdout)
+  assert.ok(!report.body.includes('Commits since the sync point ('))
+  assert.ok(report.body.includes(report.compareUrl))
+})
+
+test('an empty commit list falls back to the link-only body', (t) => {
+  const f = fixture(t, { head: HEAD_COMMIT })
+  const commitsPath = join(f.root, 'commits.json')
+  writeFileSync(commitsPath, JSON.stringify({ commits: [] }))
+  const withEmpty = runDrift([f.lsRemotePath, '--manifest', f.manifestPath, '--commits', commitsPath])
+  assert.equal(withEmpty.status, 0, withEmpty.stderr)
+  const plain = runDrift([f.lsRemotePath, '--manifest', f.manifestPath])
+  assert.equal(JSON.parse(withEmpty.stdout).body, JSON.parse(plain.stdout).body)
+})
+
+test('a failed commits fetch falls back to the link-only body with a warning', async (t) => {
+  const cases = [
+    ['invalid JSON', (p) => writeFileSync(p, '{ broken')],
+    ['missing commits array', (p) => writeFileSync(p, '{}')],
+    ['missing file', () => {}],
+  ]
+  for (const [label, setup] of cases) {
+    await t.test(label, (t) => {
+      const f = fixture(t, { head: HEAD_COMMIT })
+      const commitsPath = join(f.root, 'commits.json')
+      setup(commitsPath)
+      const result = runDrift([f.lsRemotePath, '--manifest', f.manifestPath, '--commits', commitsPath])
+      assert.equal(result.status, 0, result.stderr)
+      assert.match(result.stderr, /drift: warning: .*commits/)
+      const report = JSON.parse(result.stdout)
+      assert.ok(!report.body.includes('Commits since the sync point ('))
+      assert.ok(report.body.includes(report.compareUrl))
+    })
+  }
+})
+
+test('--commits without a value is rejected', (t) => {
+  const f = fixture(t)
+  const result = runDrift([f.lsRemotePath, '--manifest', f.manifestPath, '--commits'])
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /--commits requires a path/)
 })

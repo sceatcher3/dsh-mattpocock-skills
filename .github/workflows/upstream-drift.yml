@@ -36,24 +36,47 @@ jobs:
           script: |
             const fs = require('node:fs');
             const path = require('node:path');
+            const { execFileSync } = require('node:child_process');
             const report = JSON.parse(fs.readFileSync(path.join(process.env.RUNNER_TEMP, 'drift-report.json'), 'utf8'));
             if (!report.drift) {
               core.info('No upstream drift: the sync point matches upstream HEAD.');
               return;
             }
             const { owner, repo } = context.repo;
+            // Commit summary: read-only GitHub compare API against the public
+            // upstream repo (no upstream clone). This github-script step is the
+            // only place the API is called; the drift script stays offline.
+            // Any failure falls back to the compare-link-only body.
+            let body = report.body;
+            try {
+              const upstreamName = new URL(report.repo.replace(/\/+$/, '').replace(/\.git$/, '')).pathname.slice(1);
+              const [upstreamOwner, upstreamRepo] = upstreamName.split('/');
+              const compare = await github.rest.repos.compareCommitsWithBasehead({
+                owner: upstreamOwner, repo: upstreamRepo,
+                basehead: `${report.syncedFromCommit}...${report.upstreamHead}`,
+              });
+              const commitsPath = path.join(process.env.RUNNER_TEMP, 'drift-commits.json');
+              fs.writeFileSync(commitsPath, JSON.stringify({ commits: compare.data.commits ?? [] }));
+              const headPath = path.join(process.env.RUNNER_TEMP, 'upstream-head.txt');
+              const enriched = execFileSync(process.execPath, [
+                'tools/check-upstream-drift.mjs', headPath, '--commits', commitsPath,
+              ], { encoding: 'utf8' });
+              body = JSON.parse(enriched).body;
+            } catch (error) {
+              core.warning(`Commit summary unavailable (${error.message}); the issue will carry the compare link only.`);
+            }
             const openIssues = await github.paginate(github.rest.issues.listForRepo, {
               owner, repo, state: 'open', per_page: 100,
             });
             const existing = openIssues.find((issue) => !issue.pull_request && issue.title === report.title);
             if (existing) {
               await github.rest.issues.createComment({
-                owner, repo, issue_number: existing.number, body: report.body,
+                owner, repo, issue_number: existing.number, body,
               });
               core.info(`Updated existing drift issue #${existing.number}.`);
             } else {
               const created = await github.rest.issues.create({
-                owner, repo, title: report.title, body: report.body,
+                owner, repo, title: report.title, body,
               });
               core.info(`Opened drift issue #${created.data.number}.`);
             }
