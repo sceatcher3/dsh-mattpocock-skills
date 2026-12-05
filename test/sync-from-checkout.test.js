@@ -8,32 +8,17 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { tempRoot, write, writeTree, skillMd } from '../test-helpers/fixture.mjs'
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url))
 const script = join(repoRoot, 'tools', 'sync-from-checkout.mjs')
 const FIXTURE_COMMIT = '0123456789abcdef0123456789abcdef01234567'
 const RECORDED_DEFAULT_COMMIT = '4ae2317ddb22b046e26455e4f9c9b3aaaf62212d'
 
-function tempRoot(t, prefix) {
-  const root = mkdtempSync(join(tmpdir(), prefix))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
-  return root
-}
-
-function write(root, rel, content) {
-  const file = join(root, rel)
-  mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(file, content)
-}
-
-function skillMd(name, body = `${name} body.`) {
-  return `---\nname: ${name}\ndescription: ${name} English description.\n---\n${body}\n`
-}
 
 /** Upstream fixture: promoted alpha+beta plus non-promoted material that must not ship. */
 function upstreamFixture(t, { promoted = ['./skills/engineering/alpha/', './skills/productivity/beta/'], files = {} } = {}) {
@@ -49,7 +34,7 @@ function upstreamFixture(t, { promoted = ['./skills/engineering/alpha/', './skil
     'skills/engineering/ghost/SKILL.md': skillMd('ghost'),
     'skills/in-progress/wip/SKILL.md': skillMd('wip'),
   }
-  for (const [rel, content] of Object.entries({ ...base, ...files })) write(root, rel, content)
+  writeTree(root, { ...base, ...files })
   return root
 }
 
@@ -110,7 +95,7 @@ test('warns about broken relative links and SKILL.md links without failing', (t)
   const upstream = upstreamFixture(t, {
     promoted: ['./skills/engineering/alpha/'],
     files: {
-      'skills/engineering/alpha/SKILL.md': skillMd('alpha', body),
+      'skills/engineering/alpha/SKILL.md': skillMd('alpha', { body }),
       'skills/engineering/beta/SKILL.md': skillMd('beta'),
     },
   })

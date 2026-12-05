@@ -8,20 +8,17 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { apply, createProvider, inject, name as pluginName } from '../index.js'
+import { tempRoot, write } from '../test-helpers/fixture.mjs'
 
 /** Build a temporary skills root: manifest + one SKILL.md per entry. */
 function fixtureRoot(t, manifest, bodies = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'dsh-mattpocock-skills-test-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
-  writeFileSync(join(root, 'index.json'), JSON.stringify(manifest, null, 2))
+  const root = tempRoot(t, 'dsh-mattpocock-skills-test-')
+  write(root, 'index.json', JSON.stringify(manifest, null, 2))
   for (const entry of manifest.skills ?? []) {
-    const dir = join(root, entry.dir)
-    mkdirSync(dir, { recursive: true })
-    writeFileSync(join(dir, 'SKILL.md'), bodies[entry.name] ?? `---\nname: ${entry.name}\n---\n${entry.name} body.\n`)
+    write(root, join(entry.dir, 'SKILL.md'), bodies[entry.name] ?? `---\nname: ${entry.name}\n---\n${entry.name} body.\n`)
   }
   return root
 }

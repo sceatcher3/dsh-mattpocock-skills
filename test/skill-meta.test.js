@@ -6,10 +6,9 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseFrontmatter, SkillMetaError, loadDescriptions, requireDescriptions } from '../tools/skill-meta.mjs'
+import { tempRoot, write } from '../test-helpers/fixture.mjs'
 
 test('parseFrontmatter returns fields and the verbatim body', () => {
   const text = '---\nname: alpha\ndescription: Alpha skill.\n---\n\n# Alpha\nBody line.\n'
@@ -63,11 +62,9 @@ test('parseFrontmatter rejects malformed frontmatter with coded errors', () => {
 })
 
 function tempFile(t, content) {
-  const root = mkdtempSync(join(tmpdir(), 'dsh-mattpocock-meta-test-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
-  const file = join(root, 'zh.json')
-  if (content !== undefined) writeFileSync(file, content)
-  return file
+  const root = tempRoot(t, 'dsh-mattpocock-meta-test-')
+  if (content !== undefined) write(root, 'zh.json', content)
+  return join(root, 'zh.json')
 }
 
 test('loadDescriptions returns the skills object from a valid i18n file', (t) => {

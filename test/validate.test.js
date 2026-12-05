@@ -7,11 +7,11 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { cpSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join, relative, sep } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { tempRoot } from '../test-helpers/fixture.mjs'
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url))
 const script = join(repoRoot, 'tools', 'validate.mjs')
@@ -38,8 +38,7 @@ function walkFiles(dir, base = dir, out = []) {
 
 /** Temporary repository copy with a fresh git index; shell helpers get mode 100755 unless execBits is false. */
 function repoCopy(t, { mutate, execBits = true } = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'dsh-mattpocock-validate-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const root = tempRoot(t, 'dsh-mattpocock-validate-')
   cpSync(repoRoot, root, { recursive: true, filter: (src) => !['.git', 'node_modules', '.scratch'].includes(basename(src)) })
   if (mutate) mutate(root)
   git(root, ['init', '-q'])

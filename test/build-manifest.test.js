@@ -6,11 +6,11 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { cpSync, existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { tempRoot, write, skillMd } from '../test-helpers/fixture.mjs'
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url))
 const script = join(repoRoot, 'tools', 'build-manifest.mjs')
@@ -21,30 +21,16 @@ function runBuild(root) {
 
 /** Temporary package root: package.json + i18n/zh.json + skills tree + optional previous manifest. */
 function fixturePackage(t, { skills = {}, zh = { skills: {} }, manifest, packageName = 'fixture-bundle' } = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'dsh-mattpocock-build-test-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
-  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: packageName }, null, 2) + '\n')
-  mkdirSync(join(root, 'i18n'), { recursive: true })
-  writeFileSync(join(root, 'i18n', 'zh.json'), JSON.stringify(zh, null, 2) + '\n')
-  for (const [rel, content] of Object.entries(skills)) {
-    const file = join(root, 'skills', rel)
-    mkdirSync(dirname(file), { recursive: true })
-    writeFileSync(file, content)
-  }
-  if (manifest !== undefined) {
-    mkdirSync(join(root, 'skills'), { recursive: true })
-    writeFileSync(join(root, 'skills', 'index.json'), JSON.stringify(manifest, null, 2) + '\n')
-  }
+  const root = tempRoot(t, 'dsh-mattpocock-build-test-')
+  write(root, 'package.json', JSON.stringify({ name: packageName }, null, 2) + '\n')
+  write(root, 'i18n/zh.json', JSON.stringify(zh, null, 2) + '\n')
+  for (const [rel, content] of Object.entries(skills)) write(root, `skills/${rel}`, content)
+  if (manifest !== undefined) write(root, 'skills/index.json', JSON.stringify(manifest, null, 2) + '\n')
   return root
 }
 
-function skillMd(name, extra = '') {
-  return `---\nname: ${name}\ndescription: ${name} English description.\n${extra}---\n${name} body.\n`
-}
-
 test('rebuilds the real repository manifest byte-for-byte (fixture copy, twice)', (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'dsh-mattpocock-build-real-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const root = tempRoot(t, 'dsh-mattpocock-build-real-')
   cpSync(join(repoRoot, 'skills'), join(root, 'skills'), { recursive: true })
   cpSync(join(repoRoot, 'i18n'), join(root, 'i18n'), { recursive: true })
   cpSync(join(repoRoot, 'package.json'), join(root, 'package.json'))
@@ -81,7 +67,7 @@ test('fresh build emits the frozen manifest shape in bucket then alphabetical or
   const root = fixturePackage(t, {
     skills: {
       'productivity/zeta/SKILL.md': skillMd('zeta'),
-      'engineering/alpha/SKILL.md': skillMd('alpha', 'disable-model-invocation: true\nargument-hint: <target>\n'),
+      'engineering/alpha/SKILL.md': skillMd('alpha', { extra: 'disable-model-invocation: true\nargument-hint: <target>\n' }),
       'engineering/beta/SKILL.md': skillMd('beta'),
     },
     zh: { skills: { alpha: '阿尔法。', beta: '贝塔。', zeta: '泽塔。' } },

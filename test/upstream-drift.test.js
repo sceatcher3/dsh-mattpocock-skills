@@ -7,26 +7,21 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { tempRoot } from '../test-helpers/fixture.mjs'
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url))
 const script = join(repoRoot, 'tools', 'check-upstream-drift.mjs')
 const SYNC_COMMIT = '1111111111111111111111111111111111111111'
 const HEAD_COMMIT = '2222222222222222222222222222222222222222'
 
-function tempRoot(t) {
-  const root = mkdtempSync(join(tmpdir(), 'dsh-mattpocock-drift-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
-  return root
-}
 
 /** Manifest copy with a pinned sync point plus a simulated ls-remote HEAD line. */
 function fixture(t, { head = SYNC_COMMIT, mutateManifest } = {}) {
-  const root = tempRoot(t)
+  const root = tempRoot(t, 'dsh-mattpocock-drift-')
   const manifest = JSON.parse(readFileSync(join(repoRoot, 'skills', 'index.json'), 'utf8'))
   manifest.upstream.syncedFromCommit = SYNC_COMMIT
   if (mutateManifest) mutateManifest(manifest)

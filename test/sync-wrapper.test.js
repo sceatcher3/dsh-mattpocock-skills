@@ -7,27 +7,16 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { cpSync, existsSync, readFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { tempRoot, write } from '../test-helpers/fixture.mjs'
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url))
 const wrapper = join(repoRoot, 'tools', 'sync.mjs')
 const FIXTURE_COMMIT = '0123456789abcdef0123456789abcdef01234567'
 
-function tempRoot(t, prefix) {
-  const root = mkdtempSync(join(tmpdir(), prefix))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
-  return root
-}
-
-function write(root, rel, content) {
-  const file = join(root, rel)
-  mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(file, content)
-}
 
 /** Upstream checkout fixture: two promoted skills plus material that must not ship. */
 function fixtureUpstream(t) {
