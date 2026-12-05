@@ -6,7 +6,18 @@
 
 **Status:** ready-for-agent
 
-- [ ] scratch profile 安装验证通过（27 技能、正文可加载）
+- [x] scratch profile 安装验证通过（27 技能、正文可加载）
 - [ ] 远端 main 含 v0.4.0 tag 且 CI 绿
 - [ ] 本机 desktop profile 运行新版（技能目录可见）
-- [ ] README 与 RELEASING 版本引用一致
+- [x] README 与 RELEASING 版本引用一致
+
+## Comments
+
+- 版本：package.json 0.3.2 → 0.4.0；全仓（除 .scratch 历史）无 0.3.2 残留。
+- RELEASING.md 步骤 3 措辞：把「update the version named in the workspace README」改为「Bump `version` in `package.json` (the repository is self-contained; no file outside it names the version)」，去掉仓库外文件依赖。
+- 验证：`npm test` 105 pass / 0 fail；`npm run validate` → `validate: OK (27 skills)`；`node tools/build-manifest.mjs` 后 `git diff --exit-code -- skills/index.json` 退出码 0。
+- tarball：C:/sceatcher3/Code/DSH/Module/.build/dsh-mattpocock-skills-bundle-0.4.0.tgz（105.8 kB，70 files，shasum 26411e247733e2c6ec744654d1bc4da7a2a7470f）。
+- scratch 验证（主路径，dsh plugin add）：`DSH_HOME=.../Temp/dsh-scratch-07 dsh plugin --profile scratch add <tarball>` 装成 dsh-mattpocock-skills-bundle 0.4.0；`node verify-bundle-07.mjs .../profiles/scratch/node_modules/dsh-mattpocock-skills-bundle` 输出 `candidates: 27` / `tdd body chars: 3440` / `SCRATCH-VERIFY-OK`。未走回退 npm install 路径。
+- 交付 commit：ticket/07-release 上本工单的 release prep 提交（见 git log -1）。
+- 未做（由 lead 执行）：push origin main --tags、tag v0.4.0、CI 绿确认、本机 desktop profile 更新；故对应两项验收未勾。
+

@@ -26,7 +26,7 @@ Install the packed tarball in a scratch profile and confirm all 27 skills load b
 
 ## 3. Version and push
 
-Bump `version` in `package.json`, update the version named in the workspace README, commit, then:
+Bump `version` in `package.json` (the repository is self-contained; no file outside it names the version), commit, then:
 
 ```sh
 git tag vX.Y.Z
