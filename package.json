@@ -27,7 +27,8 @@
   ],
   "scripts": {
     "manifest": "node tools/build-manifest.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "validate": "node tools/validate.mjs"
   },
   "repository": {
     "type": "git",

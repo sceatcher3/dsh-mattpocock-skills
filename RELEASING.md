@@ -12,14 +12,17 @@ npm run manifest
 
 ## 2. Check and pack
 
-Run the development workspace validator, then pack:
+Run the in-repo validator, then pack:
 
 ```sh
-node ../.build/validate.mjs
+npm run validate
+mkdir -p ../.build
 npm pack --pack-destination ../.build
 ```
 
-Install the packed tarball in a scratch profile and confirm all 27 skills load before tagging. The validator reports two executable-bit problems on the development workspace's FUSE mount; the Git index keeps mode `100755` on both shell helpers, so a fresh checkout is correct.
+`tools/validate.mjs` checks that every file declared in `package.json` `files`/`exports` exists, that `skills/index.json` matches the skill folders on disk and `i18n/zh.json`, that every `SKILL.md` frontmatter parses, that relative links in skill bodies resolve, and that both shell helpers carry mode `100755` in the git index. Executable bits are read from `git ls-files -s`, never from the working tree, so the development workspace's FUSE mount cannot cause false reports. Any failure exits non-zero with readable errors.
+
+Install the packed tarball in a scratch profile and confirm all 27 skills load before tagging.
 
 ## 3. Version and push
 
