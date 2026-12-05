@@ -28,21 +28,22 @@ if (upstreamRoot === undefined) {
 const SKIP_DIRS = new Set(['agents', '.git', 'node_modules'])
 const LINK_RE = /\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
 
-function fail(message) {
+// Reports in the sync error dialect, sets exit code 1 and aborts by throwing.
+function abort(message) {
   console.error(`error: ${message}`)
   process.exitCode = 1
   throw new Error(message)
 }
 
 // The shared library throws coded SkillMetaErrors; this script's frozen dialect
-// reports them through fail() and names the delimiter explicitly.
+// reports them through abort() and names the delimiter explicitly.
 function meta(fn) {
   try {
     return fn()
   } catch (error) {
     if (error instanceof SkillMetaError) {
       const delimiter = error.code === 'missing-leading-delimiter' || error.code === 'missing-closing-delimiter'
-      fail(error.message + (delimiter ? ' frontmatter delimiter' : ''))
+      abort(error.message + (delimiter ? ' frontmatter delimiter' : ''))
     }
     throw error
   }
@@ -78,20 +79,20 @@ const warnings = []
 for (const rel of skillRels) {
   const skillDir = join(upstreamRoot, rel)
   const skillFile = join(skillDir, 'SKILL.md')
-  if (!existsSync(skillFile)) fail(`missing SKILL.md for plugin skill ${rel}`)
+  if (!existsSync(skillFile)) abort(`missing SKILL.md for plugin skill ${rel}`)
   const { fields } = parseFrontmatter(skillFile)
   const name = fields.get('name')
   const description = fields.get('description')
-  if (!name || !NAME_RE.test(name)) fail(`${skillFile}: invalid skill name ${JSON.stringify(name)}`)
+  if (!name || !NAME_RE.test(name)) abort(`${skillFile}: invalid skill name ${JSON.stringify(name)}`)
 
-  if (!description) fail(`${skillFile}: missing description`)
+  if (!description) abort(`${skillFile}: missing description`)
   const disable = fields.get('disable-model-invocation') === 'true'
   const argumentHint = fields.get('argument-hint')
   const parts = rel.split('/')
-  if (parts[0] !== 'skills' || parts.length !== 3) fail(`${rel}: expected skills/<bucket>/<name>`)
+  if (parts[0] !== 'skills' || parts.length !== 3) abort(`${rel}: expected skills/<bucket>/<name>`)
   const bucket = parts[1]
-  if (name !== parts[2]) fail(`${skillFile}: name '${name}' does not match folder '${parts[2]}'`)
-  if (!PROMOTED_BUCKETS.includes(bucket)) fail(`${rel}: unexpected bucket '${bucket}'`)
+  if (name !== parts[2]) abort(`${skillFile}: name '${name}' does not match folder '${parts[2]}'`)
+  if (!PROMOTED_BUCKETS.includes(bucket)) abort(`${rel}: unexpected bucket '${bucket}'`)
   entries.push({ name, bucket, dir: bucket + "/" + name, description, disableModelInvocation: disable, argumentHint: argumentHint || undefined })
   warnings.push(...checkLinks(skillFile, skillDir, skillRels).map((p) => `${rel}: ${p}`))
 }

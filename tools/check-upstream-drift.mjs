@@ -14,7 +14,8 @@ import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
-function fail(message) {
+// Prints the drift error dialect and exits 1 immediately.
+function exitWithError(message) {
   console.error(`drift: ${message}`)
   process.exit(1)
 }
@@ -28,40 +29,40 @@ for (let i = 0; i < args.length; i++) {
   const arg = args[i]
   if (arg === '--manifest' || arg === '--report' || arg === '--commits') {
     const value = args[i + 1]
-    if (!value || value.startsWith('--')) fail(`${arg} requires a path`)
+    if (!value || value.startsWith('--')) exitWithError(`${arg} requires a path`)
     if (arg === '--manifest') manifestPath = value
     else if (arg === '--report') reportPath = value
     else commitsPath = value
     i++
   } else if (arg.startsWith('--')) {
-    fail(`unknown argument ${arg}`)
+    exitWithError(`unknown argument ${arg}`)
   } else if (lsRemotePath) {
-    fail(`unexpected argument ${arg}`)
+    exitWithError(`unexpected argument ${arg}`)
   } else {
     lsRemotePath = arg
   }
 }
-if (!lsRemotePath) fail('missing ls-remote file argument; usage: node tools/check-upstream-drift.mjs <ls-remote-file> [--manifest <path>] [--report <path>] [--commits <path>]')
+if (!lsRemotePath) exitWithError('missing ls-remote file argument; usage: node tools/check-upstream-drift.mjs <ls-remote-file> [--manifest <path>] [--report <path>] [--commits <path>]')
 
 let manifest
 try {
   manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
 } catch (error) {
-  fail(`cannot read manifest '${manifestPath}': ${error.message}`)
+  exitWithError(`cannot read manifest '${manifestPath}': ${error.message}`)
 }
-if (!manifest.upstream) fail(`manifest '${manifestPath}' has no upstream block`)
+if (!manifest.upstream) exitWithError(`manifest '${manifestPath}' has no upstream block`)
 const repo = manifest.upstream.repo
-if (typeof repo !== 'string' || !/^https?:\/\//.test(repo)) fail(`manifest '${manifestPath}' has missing or malformed upstream.repo`)
+if (typeof repo !== 'string' || !/^https?:\/\//.test(repo)) exitWithError(`manifest '${manifestPath}' has missing or malformed upstream.repo`)
 const syncedFromCommit = manifest.upstream.syncedFromCommit
-if (typeof syncedFromCommit !== 'string' || !/^[0-9a-f]{40,64}$/.test(syncedFromCommit)) fail(`manifest '${manifestPath}' has missing or malformed upstream.syncedFromCommit`)
+if (typeof syncedFromCommit !== 'string' || !/^[0-9a-f]{40,64}$/.test(syncedFromCommit)) exitWithError(`manifest '${manifestPath}' has missing or malformed upstream.syncedFromCommit`)
 let lsRemoteText
 try {
   lsRemoteText = readFileSync(lsRemotePath, 'utf8')
 } catch (error) {
-  fail(`cannot read ls-remote output '${lsRemotePath}': ${error.message}`)
+  exitWithError(`cannot read ls-remote output '${lsRemotePath}': ${error.message}`)
 }
 const headLine = lsRemoteText.split('\n').find((line) => /\tHEAD\s*$/.test(line))
-if (!headLine) fail(`no HEAD line in ls-remote output '${lsRemotePath}' (expected '<sha>\tHEAD')`)
+if (!headLine) exitWithError(`no HEAD line in ls-remote output '${lsRemotePath}' (expected '<sha>\tHEAD')`)
 const upstreamHead = headLine.split('\t')[0].trim()
 
 const repoBase = repo.replace(/\/+$/, '').replace(/\.git$/, '')

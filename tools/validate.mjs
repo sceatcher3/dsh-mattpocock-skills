@@ -15,7 +15,8 @@ import { walkFiles } from './walk.mjs'
 const here = dirname(fileURLToPath(import.meta.url))
 const root = process.argv[2] ?? join(here, '..')
 const errors = []
-const fail = (message) => errors.push(message)
+// Collects problems for the end-of-run report; never exits early.
+const collectError = (message) => errors.push(message)
 
 /** Segment-wise glob match: * within one segment, ** across any depth. */
 function matchSegments(pattern, parts) {
@@ -50,25 +51,25 @@ function checkPackageFiles() {
   try {
     pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
   } catch (error) {
-    fail(`package.json: ${error.message}`)
+    collectError(`package.json: ${error.message}`)
     return
   }
   const files = walkFiles(root, { skip: new Set(['.git', 'node_modules']), posix: true })
   const matches = (pattern) => files.some((file) => matchSegments(pattern.split('/'), file.split('/')))
   for (const declared of pkg.files ?? []) {
     if (declared.includes('*')) {
-      if (!matches(declared)) fail(`package.json files: pattern '${declared}' matches no file`)
+      if (!matches(declared)) collectError(`package.json files: pattern '${declared}' matches no file`)
     } else if (!existsSync(join(root, declared))) {
-      fail(`package.json files: declared file '${declared}' is missing`)
+      collectError(`package.json files: declared file '${declared}' is missing`)
     }
   }
   for (const [key, target] of Object.entries(pkg.exports ?? {})) {
     if (typeof target !== 'string') continue
     const clean = target.startsWith('./') ? target.slice(2) : target
     if (clean.includes('*')) {
-      if (!matches(clean)) fail(`package.json exports['${key}']: target '${target}' matches no file`)
+      if (!matches(clean)) collectError(`package.json exports['${key}']: target '${target}' matches no file`)
     } else if (!existsSync(join(root, clean))) {
-      fail(`package.json exports['${key}']: target '${target}' is missing`)
+      collectError(`package.json exports['${key}']: target '${target}' is missing`)
     }
   }
 }
@@ -90,16 +91,16 @@ function collectDiskSkills() {
         parsed = parseFrontmatter(text, rel)
         parsed.text = text
       } catch (error) {
-        fail(error instanceof SkillMetaError ? error.message : `${rel}: ${error.message}`)
+        collectError(error instanceof SkillMetaError ? error.message : `${rel}: ${error.message}`)
         continue
       }
       const fields = parsed.fields
       if (fields.get('name') !== name) {
-        fail(`${rel}: name '${fields.get('name')}' differs from folder '${name}'`)
+        collectError(`${rel}: name '${fields.get('name')}' differs from folder '${name}'`)
         continue
       }
       if (!fields.get('description')) {
-        fail(`${rel}: missing description`)
+        collectError(`${rel}: missing description`)
         continue
       }
       skills.push({ name, bucket, dir: `${bucket}/${name}`, fields, body: parsed.body, text: parsed.text, rel, skillDir: join(bucketDir, name) })
@@ -113,31 +114,31 @@ function checkManifest(skills, descriptions) {
   try {
     manifest = JSON.parse(readFileSync(join(root, 'skills', 'index.json'), 'utf8'))
   } catch (error) {
-    fail(`skills/index.json: ${error.message}`)
+    collectError(`skills/index.json: ${error.message}`)
     return
   }
   if (!Array.isArray(manifest.skills)) {
-    fail('skills/index.json: "skills" must be an array')
+    collectError('skills/index.json: "skills" must be an array')
     return
   }
   const byName = new Map(manifest.skills.map((entry) => [entry.name, entry]))
   for (const skill of skills) {
-    if (!byName.has(skill.name)) fail(`skills/index.json: no manifest entry for disk skill '${skill.name}' (${skill.dir})`)
+    if (!byName.has(skill.name)) collectError(`skills/index.json: no manifest entry for disk skill '${skill.name}' (${skill.dir})`)
   }
   for (const entry of manifest.skills) {
     const skill = skills.find((candidate) => candidate.name === entry.name)
     if (!skill) {
-      fail(`skills/index.json: entry '${entry.name}' has no skill folder on disk`)
+      collectError(`skills/index.json: entry '${entry.name}' has no skill folder on disk`)
       continue
     }
-    if (entry.dir !== skill.dir) fail(`skills/index.json: entry '${entry.name}' dir '${entry.dir}' does not match disk '${skill.dir}'`)
-    if (entry.description !== skill.fields.get('description')) fail(`skills/index.json: entry '${skill.name}' description differs from SKILL.md frontmatter (run npm run manifest)`)
+    if (entry.dir !== skill.dir) collectError(`skills/index.json: entry '${entry.name}' dir '${entry.dir}' does not match disk '${skill.dir}'`)
+    if (entry.description !== skill.fields.get('description')) collectError(`skills/index.json: entry '${skill.name}' description differs from SKILL.md frontmatter (run npm run manifest)`)
     if (descriptions) {
       const expectedZh = typeof descriptions[skill.name] === 'string' ? descriptions[skill.name].trim() : undefined
-      if (entry.descriptionZh !== expectedZh) fail(`skills/index.json: entry '${skill.name}' descriptionZh differs from i18n/zh.json (run npm run manifest)`)
+      if (entry.descriptionZh !== expectedZh) collectError(`skills/index.json: entry '${skill.name}' descriptionZh differs from i18n/zh.json (run npm run manifest)`)
     }
   }
-  if (manifest.count !== skills.length) fail(`skills/index.json: count ${manifest.count} does not match ${skills.length} skills on disk`)
+  if (manifest.count !== skills.length) collectError(`skills/index.json: count ${manifest.count} does not match ${skills.length} skills on disk`)
 }
 
 function checkI18n(skills) {
@@ -146,13 +147,13 @@ function checkI18n(skills) {
   try {
     descriptions = loadDescriptions(join(root, 'i18n', 'zh.json'))
   } catch (error) {
-    fail(error instanceof SkillMetaError ? error.message : `${i18nRel}: ${error.message}`)
+    collectError(error instanceof SkillMetaError ? error.message : `${i18nRel}: ${error.message}`)
     return undefined
   }
   try {
     requireDescriptions(skills, descriptions, i18nRel)
   } catch (error) {
-    fail(error instanceof SkillMetaError ? error.message : `${i18nRel}: ${error.message}`)
+    collectError(error instanceof SkillMetaError ? error.message : `${i18nRel}: ${error.message}`)
   }
   return descriptions
 }
@@ -181,7 +182,7 @@ function checkLinks(skills) {
         try { decoded = decodeURIComponent(target) } catch { /* keep the raw target */ }
         const resolved = join(skill.skillDir, decoded)
         if (!existsSync(resolved)) {
-          fail(`${skill.rel}:${bodyStartLine + i + 1}: broken relative link '${target}' (${relative(root, resolved).split(sep).join('/')} does not exist)`)
+          collectError(`${skill.rel}:${bodyStartLine + i + 1}: broken relative link '${target}' (${relative(root, resolved).split(sep).join('/')} does not exist)`)
         }
       }
     }
@@ -192,7 +193,7 @@ function checkLinks(skills) {
 function checkExecBits() {
   const result = spawnSync('git', ['-C', root, 'ls-files', '-s'], { encoding: 'utf8' })
   if (result.error || result.status !== 0) {
-    fail(`git ls-files -s failed in ${root}: ${result.error?.message ?? ((result.stderr ?? '').trim() || 'unknown error')}`)
+    collectError(`git ls-files -s failed in ${root}: ${result.error?.message ?? ((result.stderr ?? '').trim() || 'unknown error')}`)
     return
   }
   const modes = new Map()
@@ -202,11 +203,11 @@ function checkExecBits() {
   }
   for (const [path, mode] of modes) {
     if (path.endsWith('.sh') && mode !== '100755') {
-      fail(`${path}: git index mode ${mode}, expected 100755 (fix: git update-index --chmod=+x ${path})`)
+      collectError(`${path}: git index mode ${mode}, expected 100755 (fix: git update-index --chmod=+x ${path})`)
     }
   }
   for (const file of walkFiles(root, { skip: new Set(['.git', 'node_modules']), posix: true })) {
-    if (file.endsWith('.sh') && !modes.has(file)) fail(`${file}: shell helper is not tracked in the git index`)
+    if (file.endsWith('.sh') && !modes.has(file)) collectError(`${file}: shell helper is not tracked in the git index`)
   }
 }
 
