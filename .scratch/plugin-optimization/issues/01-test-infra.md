@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] npm test 退出码 0，上述全部行为有断言
 - [x] 测试用临时目录夹具，不修改真实技能内容
