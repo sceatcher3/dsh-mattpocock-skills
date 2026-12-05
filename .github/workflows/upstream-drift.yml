@@ -31,7 +31,7 @@ jobs:
         run: node tools/check-upstream-drift.mjs "$RUNNER_TEMP/upstream-head.txt" --report "$RUNNER_TEMP/drift-report.json"
 
       - name: Open or update the drift issue
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const fs = require('node:fs');
