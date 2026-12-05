@@ -9,10 +9,16 @@
 
 **Blocked by:** None（可立即开始）
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] CODING_STANDARDS.md 存在且仅含判断性规则（≤60 行）
-- [ ] ci.yml 双平台矩阵 + actions v5；dependabot.yml 语法有效
-- [ ] AGENTS.md 指针一行，既有块未动
-- [ ] npm test 105 绿、validate OK、manifest 重建幂等
-- [ ] skills/、i18n/、manifest、package.json 零改动；零新依赖；不 bump 版本（不打新 tag）
+- [x] CODING_STANDARDS.md 存在且仅含判断性规则（≤60 行）
+- [x] ci.yml 双平台矩阵 + actions v5；dependabot.yml 语法有效
+- [x] AGENTS.md 指针一行，既有块未动
+- [x] npm test 105 绿、validate OK、manifest 重建幂等
+- [x] skills/、i18n/、manifest、package.json 零改动；零新依赖；不 bump 版本（不打新 tag）
+
+## Comments
+
+- Implemented in worktree `dsh-mattpocock-skills-wt-10`, branch `ticket/10-retro-improvements`, commit recorded in `git log` for this ticket.
+- Verified: `npm test` 105 pass / 0 fail; `node tools/validate.mjs` OK (27 skills); manifest rebuild byte-identical (exit 0); all three YAML files parse via `npx js-yaml`.
+- `skills/`, `i18n/`, `skills/index.json`, `package.json` untouched (`git diff --quiet` clean); no new dependencies; no version bump.
