@@ -4,9 +4,17 @@
 
 **Blocked by:** None（可立即开始）
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] .gitattributes 存在，内容 * text=auto eol=lf
-- [ ] git add --renormalize . 无任何内容变化
-- [ ] npm test 105 绿、validate OK、manifest 重建幂等
-- [ ] skills/、i18n/、manifest、package.json 零改动
+- [x] .gitattributes 存在，内容 * text=auto eol=lf
+- [x] git add --renormalize . 无任何内容变化
+- [x] npm test 105 绿、validate OK、manifest 重建幂等
+- [x] skills/、i18n/、manifest、package.json 零改动
+
+## Comments
+
+- 新增根目录 `.gitattributes`，内容恰为 `* text=auto eol=lf`。
+- `git add --renormalize .` 后 `git status --porcelain` 仅出现 `?? .gitattributes`，无任何 skills/、i18n/、manifest、package.json 内容变化 —— 现有 blob 已是 LF，符合预期。
+- 验证：`npm test` → tests 105 / pass 105 / fail 0（duration 18.7s）；`node tools/validate.mjs` → `validate: OK (27 skills)`；`node tools/build-manifest.mjs && git diff --exit-code -- skills/index.json` → diff_exit=0（重建幂等，27 skills）。
+- 基点确认：`git merge-base --is-ancestor main HEAD` 退出码 0。
+- Commit: 见 `git log --oneline -1`（ticket 11, fixes windows CI matrix）。
