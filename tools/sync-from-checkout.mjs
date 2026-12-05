@@ -3,8 +3,8 @@
 // regenerates skills/index.json. The upstream commit is read from UPSTREAM_COMMIT
 // when set; otherwise the packaging commit is recorded.
 // Usage: node tools/sync-from-checkout.mjs <upstream-checkout> [package-root]
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join, relative } from 'node:path'
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   NAME_RE,
@@ -14,6 +14,7 @@ import {
   loadDescriptions as loadSharedDescriptions,
   requireDescriptions as requireSharedDescriptions,
 } from './skill-meta.mjs'
+import { walkFiles } from './walk.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const upstreamRoot = process.argv[2]
@@ -49,20 +50,6 @@ function meta(fn) {
 
 function parseFrontmatter(file) {
   return meta(() => parseSharedFrontmatter(readFileSync(file, 'utf8'), file))
-}
-
-function listFiles(dir, base = dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-    if (entry.name === '.DS_Store') continue
-    const full = join(dir, entry.name)
-    if (entry.isDirectory()) {
-      if (SKIP_DIRS.has(entry.name)) continue
-      listFiles(full, base, out)
-    } else if (entry.isFile()) {
-      out.push(relative(base, full))
-    }
-  }
-  return out
 }
 
 function checkLinks(skillFile, skillDir, entriesInPlugin) {
@@ -118,7 +105,7 @@ for (const entry of entries) {
   const from = join(upstreamRoot, "skills", entry.dir)
   const to = join(pkgRoot, 'skills', entry.dir)
   mkdirSync(to, { recursive: true })
-  for (const file of listFiles(from)) {
+  for (const file of walkFiles(from, { skip: new Set(['.DS_Store']), skipDirs: SKIP_DIRS, sort: true, filesOnly: true })) {
     const source = join(from, file)
     const target = join(to, file)
     mkdirSync(dirname(target), { recursive: true })

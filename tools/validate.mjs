@@ -10,21 +10,12 @@ import { dirname, join, relative, sep } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { SkillMetaError, parseFrontmatter, loadDescriptions, requireDescriptions, PROMOTED_BUCKETS } from './skill-meta.mjs'
+import { walkFiles } from './walk.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = process.argv[2] ?? join(here, '..')
 const errors = []
 const fail = (message) => errors.push(message)
-
-function walkFiles(dir, base = dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === '.git' || entry.name === 'node_modules') continue
-    const full = join(dir, entry.name)
-    if (entry.isDirectory()) walkFiles(full, base, out)
-    else out.push(relative(base, full).split(sep).join('/'))
-  }
-  return out
-}
 
 /** Segment-wise glob match: * within one segment, ** across any depth. */
 function matchSegments(pattern, parts) {
@@ -62,7 +53,7 @@ function checkPackageFiles() {
     fail(`package.json: ${error.message}`)
     return
   }
-  const files = walkFiles(root)
+  const files = walkFiles(root, { skip: new Set(['.git', 'node_modules']), posix: true })
   const matches = (pattern) => files.some((file) => matchSegments(pattern.split('/'), file.split('/')))
   for (const declared of pkg.files ?? []) {
     if (declared.includes('*')) {
@@ -214,7 +205,7 @@ function checkExecBits() {
       fail(`${path}: git index mode ${mode}, expected 100755 (fix: git update-index --chmod=+x ${path})`)
     }
   }
-  for (const file of walkFiles(root)) {
+  for (const file of walkFiles(root, { skip: new Set(['.git', 'node_modules']), posix: true })) {
     if (file.endsWith('.sh') && !modes.has(file)) fail(`${file}: shell helper is not tracked in the git index`)
   }
 }
