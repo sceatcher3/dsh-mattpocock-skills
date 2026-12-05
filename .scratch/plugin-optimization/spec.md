@@ -43,7 +43,7 @@ Status: ready-for-agent
 - 预重构：两个工具脚本中重复的 frontmatter 解析与 i18n 描述校验抽为共享技能元数据库，两脚本改用，行为不变。
 - 校验器检查包完整性：files/exports 声明的文件存在、manifest 与磁盘技能及 i18n 一致、frontmatter 可解析、技能正文相对链接完整、shell 助手在 git index 中可执行；失败非零退出并给出可读错误。
 - 同步包装器：默认浅克隆上游到临时目录；支持本地路径覆盖上游源（离线/测试）；以克隆 HEAD 作为 UPSTREAM_COMMIT；同步后更新 NOTICE 的同步点与日期；不做自动翻译。
-- 漂移检查：月度定时 CI 对比上游 HEAD 与 manifest 的 syncedFromCommit，漂移时开 issue 列提交摘要；不开自动 PR。
+- 漂移检查：月度定时 CI（支持 workflow_dispatch 手动触发）对比上游 HEAD 与 manifest 的 syncedFromCommit，漂移时开 issue，正文含提交摘要列表 + compare 链接；摘要经 GitHub compare API 在 workflow 的 github-script 内只读获取（公共仓库，不克隆上游），API 失败时优雅回退为仅链接；摘要组装逻辑在漂移脚本内，离线夹具可测；不开自动 PR。
 - CI：push/PR 跑测试、校验器、manifest 重建一致性、npm pack 冒烟；纯 node，无第三方运行时依赖。
 - 版本 0.4.0；发布按 RELEASING 流程：scratch profile 验证 → tag → push → 验证仓库 URL 安装路径。
 - 实施在集成分支 v0.4.0-optimization 上进行，发布时快进 main；起点 commit 560e51e 作为 code-review 固定点。
@@ -73,3 +73,4 @@ Status: ready-for-agent
 - 上游浅克隆已缓存在系统临时目录 mattpocock-skills-upstream 下，工单 05 可复用。
 - push 鉴权与插件管理器操作可能需要人工，遇到即停下交给用户。
 - 实施完成后跑 /code-review（对起点 560e51e）与 /retro。
+- 审查裁决（工单 08）：「同标题 issue 评论去重」与「workflow_dispatch 手动触发」记录为已接受的补充；两套链接检查规则的差异（validate 跳代码围栏/锚点/外部链接并把断链当错误，sync 不跳围栏且把 SKILL.md 链接标记为非致命警告）属有意设计，已在两处代码注释注明；meta() 错误方言适配器为冻结决策背书，保留不动。

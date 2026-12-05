@@ -53,6 +53,9 @@ function parseFrontmatter(file) {
   return meta(() => parseSharedFrontmatter(readFileSync(file, 'utf8'), file))
 }
 
+// Intentionally different from validate.mjs's checkLinks (review ruling, ticket 08):
+// sync does not skip fenced code and warns on links to other SKILL.md files
+// (plugin skills are separate entries); warnings are non-fatal here by design.
 function checkLinks(skillFile, skillDir, entriesInPlugin) {
   const { body } = parseFrontmatter(skillFile)
   const problems = []

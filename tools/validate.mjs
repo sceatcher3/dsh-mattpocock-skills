@@ -158,7 +158,10 @@ function checkI18n(skills) {
   return descriptions
 }
 
-/** Relative markdown links in skill bodies must resolve; fenced code, anchors and external URLs are skipped. */
+/** Relative markdown links in skill bodies must resolve; fenced code, anchors and external URLs are skipped.
+ * Intentionally different from sync-from-checkout.mjs's checkLinks (review ruling, ticket 08):
+ * the validator skips fenced code and treats broken targets as errors; sync does not skip
+ * fences and additionally warns on links to other SKILL.md files. Both rules are deliberate. */
 function checkLinks(skills) {
   for (const skill of skills) {
     const prefixLen = skill.text.length - skill.body.length
