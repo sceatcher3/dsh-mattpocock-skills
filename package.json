@@ -27,6 +27,7 @@
   ],
   "scripts": {
     "manifest": "node tools/build-manifest.mjs",
+    "sync": "node tools/sync.mjs",
     "test": "node --test",
     "validate": "node tools/validate.mjs"
   },

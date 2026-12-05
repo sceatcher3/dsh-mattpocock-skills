@@ -136,12 +136,17 @@ Where a skill mentions Claude Code conventions (`CLAUDE.md`, `.claude/`, sub-age
 ## Updating from upstream
 
 ```sh
-git clone https://github.com/mattpocock/skills /tmp/mattpocock-skills
-UPSTREAM_COMMIT=$(git -C /tmp/mattpocock-skills rev-parse HEAD) \
-  node tools/sync-from-checkout.mjs /tmp/mattpocock-skills
+npm run sync
+
+One command re-syncs the vendored skills: it shallow-clones `https://github.com/mattpocock/skills` into a temporary directory, records the clone HEAD as the sync-point commit, copies the promoted skill folders (minus `agents/`), regenerates `skills/index.json`, and updates the sync point (commit and date) in `NOTICE.md`. The temporary clone is removed when the command finishes.
+
+To re-sync from an existing checkout instead of cloning — an offline copy, for example — pass `--upstream`:
+
+```sh
+npm run sync -- --upstream /path/to/mattpocock-skills
 ```
 
-The script reads the promoted skill list from the upstream `.claude-plugin/plugin.json`, copies those skill folders (minus `agents/`), and regenerates `skills/index.json`. It reads `i18n/zh.json` before writing the manifest, so a newly promoted skill needs a Chinese description there; otherwise the script fails and names the missing skill. To regenerate only the manifest from the folders already present, run `node tools/build-manifest.mjs` or `npm run manifest`.
+The sync reads the promoted skill list from the upstream `.claude-plugin/plugin.json` and reads `i18n/zh.json` before writing the manifest, so a newly promoted skill needs a Chinese description there; otherwise the command fails and names the missing skill. To regenerate only the manifest from the folders already present, run `npm run manifest`.
 
 Review the diff, confirm that `skills/index.json` lists the expected skills, then reinstall or restart the bundle.
 

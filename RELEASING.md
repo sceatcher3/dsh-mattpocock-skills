@@ -48,5 +48,5 @@ dsh plugin --profile web remove dsh-mattpocock-skills-bundle
 ## Notes
 
 - npm publishing is not used. The package is not on the npm registry, and the install documentation points only at the repository URL.
-- `node tools/sync-from-checkout.mjs <upstream-checkout>` re-syncs skill folders and records the upstream commit; review the diff before tagging.
+- `npm run sync` re-syncs the vendored skills in one command: it shallow-clones upstream, copies the promoted skill folders, rebuilds `skills/index.json` and updates the `NOTICE.md` sync point (commit and date). Use `npm run sync -- --upstream <path>` to sync from an existing checkout instead. Review the diff before tagging.
 - The repository is public, so installs need no credentials.
