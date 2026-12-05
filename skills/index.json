@@ -4,8 +4,8 @@
     "repo": "https://github.com/mattpocock/skills",
     "version": "1.3.2",
     "license": "MIT",
-    "syncedFromCommit": "4ae2317ddb22b046e26455e4f9c9b3aaaf62212d",
-    "syncedAt": "2026-11-06"
+    "syncedFromCommit": "f72828b1963140a33111a18bb3c4c64ebac305bc",
+    "syncedAt": "2026-12-05"
   },
   "invocationPolicy": {
     "modelInvocable": true,
