@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   NAME_RE,
+  PROMOTED_BUCKETS,
   SkillMetaError,
   parseFrontmatter as parseSharedFrontmatter,
   loadDescriptions as loadSharedDescriptions,
@@ -19,7 +20,7 @@ const skillsRoot = join(root, 'skills')
 const manifestPath = join(skillsRoot, 'index.json')
 const i18nPath = join(root, 'i18n', 'zh.json')
 
-const BUCKETS = ['engineering', 'productivity']
+const BUCKETS = PROMOTED_BUCKETS
 
 // The shared library throws coded SkillMetaErrors; this script's frozen dialect
 // is a plain Error carrying the library message, so adapt only those.

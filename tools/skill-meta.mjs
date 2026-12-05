@@ -1,11 +1,15 @@
-// Shared skill metadata library (ticket 02): frontmatter parsing and i18n
-// Chinese-description validation, used by build-manifest.mjs and
-// sync-from-checkout.mjs so the frontmatter rules live in one place.
+// Shared skill metadata library (ticket 02): frontmatter parsing, i18n
+// Chinese-description validation and the promoted-bucket whitelist, used by
+// build-manifest.mjs, validate.mjs and sync-from-checkout.mjs so these rules
+// live in one place.
 
 import { readFileSync } from 'node:fs'
 
 export const NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 export const KNOWN_KEYS = new Set(['name', 'description', 'disable-model-invocation', 'argument-hint', 'metadata'])
+
+/** Promoted-bucket whitelist: the single source for build, validate and sync (ticket 08). */
+export const PROMOTED_BUCKETS = Object.freeze(['engineering', 'productivity'])
 
 /** Coded metadata error; each script adapts it to its own reporting dialect. */
 export class SkillMetaError extends Error {

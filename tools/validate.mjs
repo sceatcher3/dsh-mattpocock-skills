@@ -9,7 +9,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { SkillMetaError, parseFrontmatter, loadDescriptions, requireDescriptions } from './skill-meta.mjs'
+import { SkillMetaError, parseFrontmatter, loadDescriptions, requireDescriptions, PROMOTED_BUCKETS } from './skill-meta.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = process.argv[2] ?? join(here, '..')
@@ -82,7 +82,7 @@ function checkPackageFiles() {
   }
 }
 
-const BUCKETS = ['engineering', 'productivity']
+const BUCKETS = PROMOTED_BUCKETS
 
 function collectDiskSkills() {
   const skills = []

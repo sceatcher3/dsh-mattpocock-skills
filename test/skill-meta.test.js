@@ -7,8 +7,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
-import { parseFrontmatter, SkillMetaError, loadDescriptions, requireDescriptions } from '../tools/skill-meta.mjs'
+import { parseFrontmatter, SkillMetaError, loadDescriptions, requireDescriptions, PROMOTED_BUCKETS } from '../tools/skill-meta.mjs'
 import { tempRoot, write } from '../test-helpers/fixture.mjs'
+
+// The promoted buckets per GLOSSARY.md / upstream plugin manifest (known-good literal).
+test('PROMOTED_BUCKETS is the promoted-bucket whitelist shared by build, validate and sync', () => {
+  assert.deepEqual([...PROMOTED_BUCKETS], ['engineering', 'productivity'])
+})
 
 test('parseFrontmatter returns fields and the verbatim body', () => {
   const text = '---\nname: alpha\ndescription: Alpha skill.\n---\n\n# Alpha\nBody line.\n'

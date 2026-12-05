@@ -8,6 +8,7 @@ import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   NAME_RE,
+  PROMOTED_BUCKETS,
   SkillMetaError,
   parseFrontmatter as parseSharedFrontmatter,
   loadDescriptions as loadSharedDescriptions,
@@ -103,7 +104,7 @@ for (const rel of skillRels) {
   if (parts[0] !== 'skills' || parts.length !== 3) fail(`${rel}: expected skills/<bucket>/<name>`)
   const bucket = parts[1]
   if (name !== parts[2]) fail(`${skillFile}: name '${name}' does not match folder '${parts[2]}'`)
-  if (bucket !== 'engineering' && bucket !== 'productivity') fail(`${rel}: unexpected bucket '${bucket}'`)
+  if (!PROMOTED_BUCKETS.includes(bucket)) fail(`${rel}: unexpected bucket '${bucket}'`)
   entries.push({ name, bucket, dir: bucket + "/" + name, description, disableModelInvocation: disable, argumentHint: argumentHint || undefined })
   warnings.push(...checkLinks(skillFile, skillDir, skillRels).map((p) => `${rel}: ${p}`))
 }
