@@ -5,7 +5,7 @@
 The skill instructions in `skills/` are redistributed from:
 
 - Repository: https://github.com/mattpocock/skills
-- Commit: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d (2026-10-31)
+- Commit: f72828b1963140a33111a18bb3c4c64ebac305bc (2026-12-05)
 - Upstream plugin version: 1.3.2
 - License: MIT
 - Copyright: Copyright (c) 2026 Matt Pocock
