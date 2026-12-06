@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 
 export const NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-export const KNOWN_KEYS = new Set(['name', 'description', 'disable-model-invocation', 'argument-hint', 'metadata'])
+export const KNOWN_KEYS = new Set(['name', 'description', 'disable-model-invocation', 'argument-hint', 'when-to-use', 'metadata'])
 
 /** Promoted-bucket whitelist: the single source for build, validate and sync (ticket 08). */
 export const PROMOTED_BUCKETS = Object.freeze(['engineering', 'productivity'])

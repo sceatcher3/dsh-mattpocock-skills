@@ -1,0 +1,41 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+        with:
+          # Full history so gh release create --generate-notes can walk
+          # commits back to the previous tag.
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      # Zero runtime dependencies and no lockfile: npm scripts run without an
+      # install step; npm ci would fail and is deliberately not used.
+      - name: Unit tests
+        shell: bash
+        run: npm test
+
+      - name: Release validator
+        shell: bash
+        run: npm run validate
+
+      - name: Create GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag

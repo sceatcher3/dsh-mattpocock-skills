@@ -1,6 +1,6 @@
 {
   "name": "dsh-mattpocock-skills",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Matt Pocock's agent skills (mattpocock/skills) as a DeepSeek Harness bundle: grilling, spec and ticket flows, TDD, code review, domain modelling and more.",
   "type": "module",
   "main": "./index.js",
@@ -23,6 +23,8 @@
     "README.md",
     "LICENSE",
     "NOTICE.md",
+    "docs/DETAIL*.md",
+    "docs/preview*.svg",
     "tools/*.mjs"
   ],
   "scripts": {
@@ -47,6 +49,9 @@
     "matt-pocock"
   ],
   "license": "MIT",
+  "engines": {
+    "dsh": "^0.2.3-alpha.3"
+  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"

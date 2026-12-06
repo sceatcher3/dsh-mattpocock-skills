@@ -50,16 +50,19 @@ function collect() {
       if (fields.get('name') !== name) throw new Error(`${skillFile}: name '${fields.get('name')}' differs from folder '${name}'`)
       const description = fields.get('description')
       if (!description) throw new Error(`${skillFile}: missing description`)
-      const argumentHint = fields.get('argument-hint')
-      entries.push({
+     const argumentHint = fields.get('argument-hint')
+      const whenToUse = fields.get('when-to-use')
+      if (whenToUse !== undefined && whenToUse.trim() === '') throw new Error(`${skillFile}: empty when-to-use`)
+     entries.push({
         name,
         bucket,
         dir: `${bucket}/${name}`,
         description,
         invocation: { modelInvocable: true, userInvocable: true },
         upstreamModelInvocable: fields.get('disable-model-invocation') !== 'true',
-        ...(argumentHint ? { argumentHint } : {}),
-      })
+       ...(argumentHint ? { argumentHint } : {}),
+        ...(whenToUse ? { whenToUse } : {}),
+     })
     }
   }
   return entries
@@ -94,15 +97,39 @@ const skills = collected.map((entry) => ({
   descriptionZh: descriptions.get(entry.name),
   invocation: entry.invocation,
   upstreamModelInvocable: entry.upstreamModelInvocable,
-  ...(entry.argumentHint ? { argumentHint: entry.argumentHint } : {}),
+ ...(entry.argumentHint ? { argumentHint: entry.argumentHint } : {}),
+  ...(entry.whenToUse ? { whenToUse: entry.whenToUse } : {}),
 }))
 
+// NOTICE.md records the upstream sync point (repo, commit, date, version,
+// license). When no previous manifest survives, recover the metadata from
+// it instead of silently dropping to the bare repo/license default.
+function upstreamFromNotice(root) {
+  const noticePath = join(root, 'NOTICE.md')
+  if (!existsSync(noticePath)) return undefined
+  const text = readFileSync(noticePath, 'utf8')
+  const pick = (re) => { const m = re.exec(text); return m ? m[1].trim() : undefined }
+  const repo = pick(/^- Repository: (.+)$/m)
+  const commit = pick(/^- Commit: ([0-9a-f]{7,40}) \(/m)
+  const syncedAt = pick(/^- Commit: [0-9a-f]{7,40} \((\d{4}-\d{2}-\d{2})\)$/m)
+  const version = pick(/^- Upstream plugin version: (.+)$/m)
+  const license = pick(/^- License: (.+)$/m)
+  if (repo === undefined && commit === undefined) return undefined
+  return {
+    ...(repo !== undefined ? { repo } : {}),
+    ...(version !== undefined ? { version } : {}),
+    ...(license !== undefined ? { license } : {}),
+    ...(commit !== undefined ? { syncedFromCommit: commit } : {}),
+    ...(syncedAt !== undefined ? { syncedAt } : {}),
+  }
+}
+
 const manifest = {
-  name: JSON.parse(readFileSync(join(root ?? here, 'package.json'), 'utf8')).name,
-  upstream: previous?.upstream ?? {
-    repo: 'https://github.com/mattpocock/skills',
-    license: 'MIT',
-  },
+ name: JSON.parse(readFileSync(join(root ?? here, 'package.json'), 'utf8')).name,
+  upstream: previous?.upstream ?? upstreamFromNotice(root) ?? {
+   repo: 'https://github.com/mattpocock/skills',
+   license: 'MIT',
+ },
   invocationPolicy: {
     modelInvocable: true,
     userInvocable: true,

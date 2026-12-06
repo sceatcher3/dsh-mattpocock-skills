@@ -170,3 +170,15 @@ test('createProvider rejects bad manifests at load time', (t) => {
   rmSync(join(missingBody, 'engineering/alpha/SKILL.md'))
   assert.throws(() => createProvider(missingBody), /missing engineering\/alpha\/SKILL\.md/)
 })
+
+test('whenToUse flows through list and get; blank values are rejected at load', async (t) => {
+  const root = fixtureRoot(t, { skills: [{ ...alphaEntry, whenToUse: 'Use when alpha applies.' }] })
+  const provider = createProvider(root)
+  const [candidate] = await provider.list()
+  assert.equal(candidate.whenToUse, 'Use when alpha applies.')
+  const loaded = await provider.get(candidate)
+  assert.equal(loaded.whenToUse, 'Use when alpha applies.')
+
+  const blank = fixtureRoot(t, { skills: [{ ...alphaEntry, whenToUse: '   ' }] })
+  assert.throws(() => createProvider(blank), /alpha: invalid whenToUse/)
+})

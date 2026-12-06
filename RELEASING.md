@@ -33,6 +33,8 @@ git tag vX.Y.Z
 git push origin main --tags
 ```
 
+Pushing the `v*` tag triggers `.github/workflows/release.yml`, which runs `npm test` and `npm run validate`, then creates the GitHub Release automatically with generated notes (`gh release create --generate-notes --verify-tag`). No manual release creation is needed; if the tests or validator fail, no release is created.
+
 ## 4. Verify the install path users take
 
 ```sh

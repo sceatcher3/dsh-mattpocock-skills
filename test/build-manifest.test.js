@@ -178,3 +178,48 @@ test('fails with readable errors for invalid skill metadata', async (t) => {
     })
   }
 })
+
+test('carries optional when-to-use frontmatter into the manifest as whenToUse', (t) => {
+  const root = fixturePackage(t, {
+    skills: { 'engineering/alpha/SKILL.md': skillMd('alpha', { extra: 'when-to-use: Use when driving tests first.\n' }) },
+    zh: { skills: { alpha: '阿尔法。' } },
+  })
+  const result = runBuild(root)
+  assert.equal(result.status, 0, result.stderr)
+  const manifest = JSON.parse(readFileSync(join(root, 'skills', 'index.json'), 'utf8'))
+  assert.equal(manifest.skills[0].whenToUse, 'Use when driving tests first.')
+})
+
+test('rejects an empty when-to-use with a readable error', (t) => {
+  const root = fixturePackage(t, {
+    skills: { 'engineering/alpha/SKILL.md': skillMd('alpha', { extra: 'when-to-use: ""\n' }) },
+    zh: { skills: { alpha: '阿尔法。' } },
+  })
+  const result = runBuild(root)
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /empty when-to-use/)
+})
+
+test('fresh build recovers upstream metadata from NOTICE.md when no manifest survives', (t) => {
+  const root = fixturePackage(t, {
+    skills: { 'engineering/alpha/SKILL.md': skillMd('alpha') },
+    zh: { skills: { alpha: '阿尔法。' } },
+  })
+  write(root, 'NOTICE.md', [
+    '# NOTICE', '', '## Upstream skills', '',
+    '- Repository: https://github.com/mattpocock/skills',
+    '- Commit: f72828b1963140a33111a18bb3c4c64ebac305bc (2026-12-05)',
+    '- Upstream plugin version: 1.3.2',
+    '- License: MIT', '',
+  ].join('\n'))
+  const result = runBuild(root)
+  assert.equal(result.status, 0, result.stderr)
+  const manifest = JSON.parse(readFileSync(join(root, 'skills', 'index.json'), 'utf8'))
+  assert.deepEqual(manifest.upstream, {
+    repo: 'https://github.com/mattpocock/skills',
+    version: '1.3.2',
+    license: 'MIT',
+    syncedFromCommit: 'f72828b1963140a33111a18bb3c4c64ebac305bc',
+    syncedAt: '2026-12-05',
+  })
+})

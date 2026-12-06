@@ -55,6 +55,8 @@ Upstream marks user-invoked skills with `disable-model-invocation: true`. This p
 
 Full descriptions live in each `skills/<bucket>/<name>/SKILL.md` frontmatter and in `skills/index.json`; the Chinese text shown in the `/` menu and the skill catalog is stored in `i18n/zh.json` and carried in the manifest as `descriptionZh`.
 
+The Chinese summary is shown regardless of the UI language: the skill registry takes one description string per skill and exposes no locale parameter, so this port deliberately ships Chinese summaries for the `/` menu and the model catalog. The upstream English description stays in each `SKILL.md` frontmatter. An optional `when-to-use` frontmatter key is carried into the manifest as `whenToUse` and passed to the registry as extra routing guidance; no shipped skill sets it today.
+
 ## Install
 
 The repository is public, so the bundle installs straight from its URL. No npm account and no release asset are involved.
@@ -104,6 +106,7 @@ dsh-mattpocock-skills/
   cordis.patch.yml         bundle patch (one insert row)
   package.json             dsh.bundle.patch, exports, icon
   icon.svg                 package artwork
+  docs/                    detail-page documents and preview images
   locale/en.json, zh.json  display title and description
   i18n/zh.json             Chinese skill descriptions for the / menu
   skills/index.json        generated skill manifest (27 entries)
