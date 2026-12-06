@@ -2,5 +2,5 @@
 # The insert name must be the installed package name (package.json "name"), not the entry id.
 - insert:
     - id: dsh-mattpocock-skills
-      name: dsh-mattpocock-skills-bundle
+      name: dsh-mattpocock-skills
       config: {}

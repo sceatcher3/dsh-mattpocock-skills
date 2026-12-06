@@ -1,4 +1,4 @@
-# dsh-mattpocock-skills-bundle
+# dsh-mattpocock-skills
 
 Matt Pocock's agent skills, packaged for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness).
 
@@ -87,7 +87,7 @@ Offline verification against the real `@deepseek-ai/dsh-skill` registry passes: 
 To remove it:
 
 ```sh
-dsh plugin --profile web remove dsh-mattpocock-skills-bundle
+dsh plugin --profile web remove dsh-mattpocock-skills
 ```
 
 ## Invoking a skill
@@ -99,7 +99,7 @@ dsh plugin --profile web remove dsh-mattpocock-skills-bundle
 ## Layout
 
 ```
-dsh-mattpocock-skills-bundle/
+dsh-mattpocock-skills/
   index.js                 provider registration
   cordis.patch.yml         bundle patch (one insert row)
   package.json             dsh.bundle.patch, exports, icon
@@ -170,4 +170,3 @@ node tools/check-upstream-drift.mjs upstream-head.txt
 ```
 
 The command prints a JSON report (`drift`, sync point, upstream HEAD, compare URL, issue title and body) and exits 0 whether or not drift was found; bad input exits 1 with a readable error. `--manifest <path>` and `--report <path>` override the manifest location and write the report to a file. `--commits <path>` adds a commit summary list read from a saved GitHub compare API response (the workflow fetches it in github-script); unreadable, malformed or empty input falls back to the compare-link-only body with a warning.
-

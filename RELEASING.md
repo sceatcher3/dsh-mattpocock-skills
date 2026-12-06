@@ -42,7 +42,7 @@ dsh plugin --profile web add https://github.com/sceatcher3/dsh-mattpocock-skills
 The plugin manager installs the repository, selects its `dsh.bundle.patch`, and the row appears as `dsh-mattpocock-skills`. Open `/tdd` in the composer or call `skill({ name: "tdd" })` to confirm. If the profile already has the bundle, remove it first:
 
 ```sh
-dsh plugin --profile web remove dsh-mattpocock-skills-bundle
+dsh plugin --profile web remove dsh-mattpocock-skills
 ```
 
 ## Notes
