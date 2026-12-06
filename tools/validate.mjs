@@ -214,12 +214,35 @@ function checkExecBits() {
   }
 }
 
+/** Preview SVGs must be browser-renderable. WPF geometry exports prefix path
+ * data with a fill-rule marker (F0/F1); SVG treats that as an invalid command
+ * and silently drops the whole path, so reject any non-SVG character in d. */
+function checkPreviewSvgs() {
+  const docsDir = join(root, 'docs')
+  if (!existsSync(docsDir)) return
+  for (const name of readdirSync(docsDir)) {
+    if (!/^preview.*\.svg$/.test(name)) continue
+    const rel = `docs/${name}`
+    const text = readFileSync(join(docsDir, name), 'utf8')
+    if (!/width="640" height="300" viewBox="0 0 640 300"/.test(text)) {
+      collectError(`${rel}: expected width="640" height="300" viewBox="0 0 640 300"`)
+    }
+    for (const match of text.matchAll(/\sd="([^"]*)"/g)) {
+      const data = match[1]
+      if (!/^[MmLlHhVvCcSsQqTtAaZz0-9eE.,+\-\s]*$/.test(data)) {
+        collectError(`${rel}: path data contains non-SVG characters (WPF F0/F1 fill-rule prefix?): ${data.slice(0, 24)}...`)
+      }
+    }
+  }
+}
+
 checkPackageFiles()
 const skills = collectDiskSkills()
 const descriptions = checkI18n(skills)
 checkManifest(skills, descriptions)
 checkLinks(skills)
 checkExecBits()
+checkPreviewSvgs()
 
 if (errors.length > 0) {
   for (const message of errors) console.error(`validate: ${message}`)

@@ -226,3 +226,13 @@ test('fails when shell helpers are not executable in the git index', async (t) =
     assert.match(result.stderr, /git ls-files -s failed/)
   })
 })
+
+test('fails when a preview SVG carries a WPF fill-rule prefix in path data', (t) => {
+  const root = repoCopy(t, { mutate: (r) => {
+    const file = join(r, 'docs', 'preview.zh.svg')
+    writeFileSync(file, readFileSync(file, 'utf8').replace('d="M', 'd="F1M'))
+  } })
+  const result = runValidate(root)
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /docs\/preview\.zh\.svg: path data contains non-SVG characters/)
+})
