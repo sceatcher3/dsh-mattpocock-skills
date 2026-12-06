@@ -7,9 +7,11 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFil
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+  INVOCATION_POLICY,
   NAME_RE,
   PROMOTED_BUCKETS,
   SkillMetaError,
+  invocationFor,
   parseFrontmatter as parseSharedFrontmatter,
   loadDescriptions as loadSharedDescriptions,
   requireDescriptions as requireSharedDescriptions,
@@ -138,11 +140,7 @@ const manifest = {
     syncedFromCommit: process.env.UPSTREAM_COMMIT ?? '4ae2317ddb22b046e26455e4f9c9b3aaaf62212d',
     syncedAt: new Date().toISOString().slice(0, 10),
   },
-  invocationPolicy: {
-    modelInvocable: true,
-    userInvocable: true,
-    note: 'All shipped skills are both model- and user-invocable; upstream disable-model-invocation is recorded in upstreamModelInvocable.',
-  },
+  invocationPolicy: { ...INVOCATION_POLICY },
   count: entries.length,
   skills: entries.map((entry) => ({
     name: entry.name,
@@ -150,7 +148,7 @@ const manifest = {
     dir: entry.dir,
     description: entry.description,
     descriptionZh: descriptions.get(entry.name),
-    invocation: { modelInvocable: true, userInvocable: true },
+    invocation: invocationFor(entry.name),
     upstreamModelInvocable: !entry.disableModelInvocation,
     ...(entry.argumentHint ? { argumentHint: entry.argumentHint } : {}),
   })),

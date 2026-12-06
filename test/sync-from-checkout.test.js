@@ -147,3 +147,34 @@ test('fails before copying on structural problems in the promoted list', async (
     })
   }
 })
+
+test('re-sync applies the single-entry policy and both generators emit identical policy bytes', (t) => {
+  const upstream = upstreamFixture(t, {
+    promoted: ['./skills/engineering/ask-matt/', './skills/engineering/alpha/'],
+    files: {
+      'skills/engineering/ask-matt/SKILL.md': skillMd('ask-matt', { extra: 'disable-model-invocation: true\n' }),
+    },
+  })
+  const pkg = packageFixture(t, { zh: { skills: { 'ask-matt': '路由器。', alpha: '阿尔法。' } } })
+  const synced = runSync(upstream, pkg, { UPSTREAM_COMMIT: FIXTURE_COMMIT })
+  assert.equal(synced.status, 0, synced.stderr)
+  const syncRaw = readFileSync(join(pkg, 'skills/index.json'), 'utf8')
+  const manifest = JSON.parse(syncRaw)
+  const byName = new Map(manifest.skills.map((s) => [s.name, s]))
+  assert.deepEqual(byName.get('ask-matt').invocation, { modelInvocable: true, userInvocable: true })
+  assert.deepEqual(byName.get('alpha').invocation, { modelInvocable: false, userInvocable: true })
+  assert.equal(byName.get('ask-matt').upstreamModelInvocable, false)
+  assert.equal(byName.get('alpha').upstreamModelInvocable, true)
+  assert.deepEqual(manifest.invocationPolicy, {
+    modelInvocable: false,
+    userInvocable: true,
+    note: 'Single-entry router: only ask-matt is model-invocable; every other skill is user-invocable (/name) and the router loads it on demand via read. Upstream disable-model-invocation is recorded in upstreamModelInvocable.',
+  })
+  // Rebuild over the synced tree: the invocationPolicy block bytes must not move.
+  const rebuilt = spawnSync(process.execPath, [join(repoRoot, 'tools', 'build-manifest.mjs'), pkg], { encoding: 'utf8' })
+  assert.equal(rebuilt.status, 0, rebuilt.stderr)
+  const buildRaw = readFileSync(join(pkg, 'skills/index.json'), 'utf8')
+  const policyBlock = (raw) => /"invocationPolicy": \{[^}]*\}/.exec(raw)?.[0]
+  assert.ok(policyBlock(syncRaw), 'sync manifest carries a policy block')
+  assert.equal(policyBlock(buildRaw), policyBlock(syncRaw))
+})

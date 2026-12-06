@@ -41,5 +41,9 @@ The cordis patch file that inserts this package into a DSH profile.
 _Avoid_: config, entry
 
 **Invocation policy**:
-Whether a skill is model-invocable, user-invocable, or both; this package widens upstream's user-only policy to both.
+Whether a skill is model-invocable, user-invocable, or both; this package ships a single-entry router: only the router is model-invocable, every other skill is user-invocable only.
 _Avoid_: permissions, access
+
+**Router**:
+The single model-invocable skill, ask-matt: its map names every other skill and when to reach it, and its loading protocol tells the model how to read a hidden skill's body on demand.
+_Avoid_: entry point, dispatcher

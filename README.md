@@ -8,13 +8,14 @@ This bundle ships the 27 skills that upstream [mattpocock/skills](https://github
 
 - One skill provider: `mattpocock-skills`, source label `mattpocock-skills`, bundled precedence (rank 600).
 - 27 skills, each under its upstream name, each with its own folder as the resource base directory.
-- Every skill is both model-invocable (the `skill` tool and the session skill catalog) and user-invocable (`/skill-name` in the Web composer).
+- Only `ask-matt` is model-invocable (the `skill` tool and the session skill catalog); it is the single-entry router over the other 26 skills.
+- Every skill is user-invocable (`/skill-name` in the Web composer), including the 26 hidden from the model catalog.
 
 Because the provider sits at bundled precedence, a project skill (`.dsh/skills/<name>`) or user skill (`~/.dsh/skills/<name>`) with the same name takes priority. That is the supported way to override one skill without forking the package.
 
 ## Skills
 
-Upstream marks user-invoked skills with `disable-model-invocation: true`. This port keeps every skill model-invocable, so the marker only records upstream's policy.
+Upstream marks user-invoked skills with `disable-model-invocation: true`. This port ships a single-entry router: only `ask-matt` is model-invocable, and every other skill is user-invocable only. The upstream marker is recorded per entry as `upstreamModelInvocable`; it does not drive the shipped policy.
 
 ### Engineering
 
@@ -84,7 +85,7 @@ Two details keep the provider visible after a restart:
 - `list()` is async on purpose. The registry wraps each `provider.list()` call with an abort-aware helper that calls `.then()` on the result whenever the caller passes an `AbortSignal` (the `skill` tool always does). A synchronous array is silently dropped with `skill provider "mattpocock-skills" skipped`.
 - Registration already invalidates the catalog cache, so `apply()` only calls `ctx.skills.registerProvider()`.
 
-Offline verification against the real `@deepseek-ai/dsh-skill` registry passes: 27 skills listed, `tdd` loads its full 3440-character body, with and without an `AbortSignal`.
+The test suite covers the provider against fixture trees and the shipped manifest: 27 skills registered, only `ask-matt` model-invocable, and `ask-matt` loads its body with the loading protocol prepended.
 
 To remove it:
 
@@ -94,15 +95,15 @@ dsh plugin --profile web remove dsh-mattpocock-skills
 
 ## Invoking a skill
 
-- Model: `skill({ name: "tdd" })`.
-- User: type `/tdd` (or any skill name) in the composer.
-- Both routes return the same instructions, wrapped with a resource base directory. Relative references inside a skill (`tests.md`, `scripts/hitl-loop.template.sh`) resolve against that directory.
+- Model: `skill({ name: "ask-matt" })` — the only skill in the model catalog. Its body opens with a loading protocol: pick a skill from the map, then `read` its `SKILL.md` at `../../<bucket>/<name>/SKILL.md` resolved against the resource base directory. The skill tool refuses the hidden skills.
+- User: type `/tdd` (or any skill name) in the composer; every skill stays user-invocable and arrives as a `<skill_content>` block.
+- Relative references inside a skill (`tests.md`, `scripts/hitl-loop.template.sh`) resolve against that skill's resource base directory.
 
 ## Layout
 
 ```
 dsh-mattpocock-skills/
-  index.js                 provider registration
+  index.js                 provider registration + ask-matt loading protocol
   cordis.patch.yml         bundle patch (one insert row)
   package.json             dsh.bundle.patch, exports, icon
   icon.svg                 package artwork
@@ -117,9 +118,11 @@ dsh-mattpocock-skills/
 
 ## Invocation policy
 
-Upstream ships 16 of the 27 skills as user-invoked only, meaning the model cannot pick them. This port deliberately widens the policy: the model may choose any of them, and the user can still call every one by name. Each entry in `skills/index.json` records the original flag as `upstreamModelInvocable`.
+The bundle ships a single-entry router. Only `ask-matt` is model-invocable, so the session skill catalog carries one pointer instead of 27; the other 26 skills are user-invocable only (`/name`), and the router loads their bodies on demand with the `read` tool. Each entry in `skills/index.json` still records upstream's original flag as `upstreamModelInvocable`.
 
-To restore upstream behaviour, set `invocation.modelInvocable` to `false` for those entries in `skills/index.json` and restart the harness. Note that `tools/build-manifest.mjs` always writes the permissive policy, so re-running it resets a manual edit.
+The policy is generated, not hand-maintained: `tools/skill-meta.mjs` exports the shared rule (`ROUTER_SKILL`, `invocationFor`, `INVOCATION_POLICY`), and both `tools/build-manifest.mjs` and `tools/sync-from-checkout.mjs` apply it, so `npm run sync` cannot reset it. To widen or narrow the model-visible set, edit that shared rule and regenerate the manifest.
+
+The loading protocol lives in `index.js` as a module constant and is prepended to `ask-matt`'s body at load time. The vendored `skills/engineering/ask-matt/SKILL.md` stays verbatim upstream, so re-syncs cannot clobber the protocol.
 
 ## Upstream content: kept and dropped
 

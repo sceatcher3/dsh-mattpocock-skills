@@ -4,7 +4,7 @@
     "note": "Chinese descriptions for the slash menu and the model skill catalog. SKILL.md frontmatter keeps the upstream English text."
   },
   "skills": {
-    "ask-matt": "不确定该用哪个技能或流程时先问它：本仓库技能的路由器，按你当前的处境挑出合适的技能。",
+    "ask-matt": "工程技能路由器（Matt Pocock 流程）：实现功能、修疑难 bug、评审代码或 PR、写规格/拆工单、TDD、架构改进、访谈打磨方案、调研或复盘时，先加载它选出技能并按需读取正文。用户说「ask-matt」或问该用哪个流程时也用它。",
     "diagnosing-bugs": "疑难 bug 与性能回归的诊断循环。用户说「diagnose」「debug this」，或报告东西坏了、失败、抛错、变慢时使用。",
     "grill-with-docs": "用不留情面的访谈打磨方案或设计，并在过程中同步产出文档（ADR 与术语表）。",
     "triage": "让 issue 和外部 PR 沿分诊角色的状态机流转：归类、核实、必要时追问，并写出可直接交给 agent 的简报。",

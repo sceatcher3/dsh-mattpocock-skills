@@ -11,6 +11,21 @@ export const KNOWN_KEYS = new Set(['name', 'description', 'disable-model-invocat
 /** Promoted-bucket whitelist: the single source for build, validate and sync (ticket 08). */
 export const PROMOTED_BUCKETS = Object.freeze(['engineering', 'productivity'])
 
+/** Single-entry router (issue 01): the only skill the model may invoke directly. */
+export const ROUTER_SKILL = 'ask-matt'
+
+/** Per-entry invocation flags: only the router is model-invocable; every skill stays user-invocable. */
+export function invocationFor(name) {
+  return { modelInvocable: name === ROUTER_SKILL, userInvocable: true }
+}
+
+/** Manifest-level policy block, shared byte-for-byte by build-manifest and sync-from-checkout. */
+export const INVOCATION_POLICY = Object.freeze({
+  modelInvocable: false,
+  userInvocable: true,
+  note: 'Single-entry router: only ask-matt is model-invocable; every other skill is user-invocable (/name) and the router loads it on demand via read. Upstream disable-model-invocation is recorded in upstreamModelInvocable.',
+})
+
 /** Coded metadata error; each script adapts it to its own reporting dialect. */
 export class SkillMetaError extends Error {
   constructor(code, message) {

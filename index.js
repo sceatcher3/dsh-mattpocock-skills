@@ -18,6 +18,35 @@ const SOURCE = 'mattpocock-skills'
 const BUNDLED_RANK = 600
 const SKILL_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
+const ROUTER_SKILL_NAME = 'ask-matt'
+
+/**
+ * On-demand loading protocol for the single-entry router (ticket 02). The
+ * other skills are user-invocable only and invisible to the skill tool, so
+ * the router loads them with read against its resourceBase directory. Kept
+ * as a module constant so npm run sync (which rewrites vendored SKILL.md
+ * files) cannot reset it.
+ */
+const ROUTER_PROTOCOL = [
+  '## 按需加载协议',
+  '',
+  '本仓库其余技能已关闭模型自动发现，不在会话技能目录中。你是唯一入口，按下面的规则按需加载：',
+  '',
+  '1. 用下方地图选出目标技能后，用 read 工具读取本技能基目录下的',
+  '   `../../<bucket>/<name>/SKILL.md`。bucket 默认 `engineering`；',
+  '   productivity 组（grill-me、grilling、handoff、teach、to-questionnaire、',
+  '   wait-what、writing-for-agents）用 `../../productivity/<name>/SKILL.md`。',
+  '   基目录即加载本技能时报告的 resourceBase 目录；把相对路径解析到该目录后再 read。',
+  '2. 读到的正文即视为已加载的技能指令，照它执行；正文里指向同目录文件的',
+  '   相对链接以该技能自己的目录为基准解析，需要时才读，不要预读。',
+  '3. 不要对这些技能调用 skill 工具——它们对模型调用不可见，只会报错；',
+  '   read 是唯一加载路径。地图里的摘要只用于路由，执行前必须读正文。',
+  '4. 对话中已出现某技能的 <skill_content> 块（用户用 /名称 显式触发）时，',
+  '   直接遵循该块，不要再 read 或重复加载。',
+  '5. 一次只加载当前分支需要的技能，进入下一阶段再加载下一个；',
+  '   用户随时可以直接输入 /名称 触发任何技能。',
+].join('\n')
+
 function loadManifest(skillsRoot) {
   const manifestPath = join(skillsRoot, 'index.json')
   let manifest
@@ -92,6 +121,11 @@ function buildProvider(skillsRoot) {
         const file = join(skillsRoot, entry.dir, 'SKILL.md')
         content = stripFrontmatter(await readFile(file, 'utf8'))
         bodies.set(entry.dir, content)
+      }
+      // Cache stores the raw stripped body; the router protocol is prepended
+      // per get() so repeated calls stay stable and other bodies are untouched.
+      if (entry.name === ROUTER_SKILL_NAME) {
+        content = ROUTER_PROTOCOL + '\n\n' + content
       }
       const dir = join(skillsRoot, entry.dir)
       return {

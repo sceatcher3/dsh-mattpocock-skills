@@ -80,14 +80,19 @@ test('list returns the 27 promoted skills with the frozen candidate contract', a
     assert.equal(c.rank, 600)
     assert.equal(c.source, 'mattpocock-skills')
     assert.equal(c.provider, 'mattpocock-skills')
-    assert.deepEqual(c.invocation, { modelInvocable: true, userInvocable: true })
+    // Single-entry policy (issue 01): only the router stays model-invocable.
+    assert.deepEqual(c.invocation, c.name === 'ask-matt'
+      ? { modelInvocable: true, userInvocable: true }
+      : { modelInvocable: false, userInvocable: true })
     assert.equal(c.locator, entry.dir)
     assert.equal(c.resourceBase.kind, 'directory')
     assert.equal(c.resourceBase.path, dirname(c.path))
     assert.ok(existsSync(c.path), `${c.name}: SKILL.md exists`)
   }
   const askMatt = candidates.find((c) => c.name === 'ask-matt')
-  assert.equal(askMatt.description, '不确定该用哪个技能或流程时先问它：本仓库技能的路由器，按你当前的处境挑出合适的技能。')
+  // The router pointer text itself is owned by issue 01 (i18n + manifest-side
+  // tests); here we only pin that the provider surfaces the manifest's Chinese text.
+  assert.equal(askMatt.description, byName.get('ask-matt').descriptionZh)
 })
 
 test('list returns a thenable so the registry AbortSignal wrapper accepts it', async () => {
@@ -148,6 +153,7 @@ test('get serves the full vendored tdd body (README offline verification: 3440 c
   // The vendored body keeps its leading blank line verbatim after the frontmatter.
   assert.ok(skill.content.startsWith('\n# Test-Driven Development'))
   assert.ok(!skill.content.startsWith('---'))
+  assert.ok(!skill.content.includes('## 按需加载协议'))
 })
 
 test('get returns undefined for unknown candidates', async (t) => {
@@ -181,4 +187,85 @@ test('whenToUse flows through list and get; blank values are rejected at load', 
 
   const blank = fixtureRoot(t, { skills: [{ ...alphaEntry, whenToUse: '   ' }] })
   assert.throws(() => createProvider(blank), /alpha: invalid whenToUse/)
+})
+
+// --- On-demand loading protocol (ticket 02) ---
+
+const askMattEntry = {
+  name: 'ask-matt',
+  bucket: 'engineering',
+  dir: 'engineering/ask-matt',
+  description: 'A router over the skills in this repo.',
+  descriptionZh: '本仓库技能的路由器。',
+  invocation: { modelInvocable: true, userInvocable: true },
+}
+
+const tddEntry = {
+  name: 'tdd',
+  bucket: 'engineering',
+  dir: 'engineering/tdd',
+  description: 'Test-driven development.',
+  invocation: { modelInvocable: false, userInvocable: true },
+}
+
+const ASK_MATT_FILE = '---\nname: ask-matt\n---\n\n# Ask Matt\n\nPick a skill from the map below.\n'
+const ASK_MATT_BODY = '\n# Ask Matt\n\nPick a skill from the map below.\n'
+const TDD_FILE = '---\nname: tdd\n---\n\n# Test-Driven Development\n\nRed, green, refactor.\n'
+const TDD_BODY = '\n# Test-Driven Development\n\nRed, green, refactor.\n'
+
+test('get prepends the loading protocol to ask-matt, keeping the upstream body verbatim', async (t) => {
+  const root = fixtureRoot(t, { skills: [askMattEntry, tddEntry] }, { 'ask-matt': ASK_MATT_FILE, tdd: TDD_FILE })
+  const provider = createProvider(root)
+  const skill = await provider.get({ name: 'ask-matt' })
+  assert.ok(skill.content.startsWith('## 按需加载协议'))
+  // Rule 1 carries the resourceBase clarification and the productivity bucket path.
+  assert.ok(skill.content.includes('resourceBase'))
+  assert.ok(skill.content.includes('../../productivity/<name>/SKILL.md'))
+  // Protocol + blank line + the full stripped upstream body, byte for byte.
+  assert.ok(skill.content.endsWith(ASK_MATT_BODY))
+  assert.ok(skill.content.includes('任何技能。\n\n' + ASK_MATT_BODY))
+})
+
+test('other skill bodies carry no protocol and match the disk body byte for byte', async (t) => {
+  const root = fixtureRoot(t, { skills: [askMattEntry, tddEntry] }, { 'ask-matt': ASK_MATT_FILE, tdd: TDD_FILE })
+  const provider = createProvider(root)
+  const skill = await provider.get({ name: 'tdd' })
+  assert.equal(skill.content, TDD_BODY)
+  assert.ok(!skill.content.includes('## 按需加载协议'))
+  const disk = readFileSync(join(root, 'engineering/tdd/SKILL.md'), 'utf8')
+  assert.equal(skill.content, disk.slice(disk.indexOf('\n---\n', 3) + 5))
+})
+
+test('repeated get of ask-matt returns identical merged content (cache stays correct)', async (t) => {
+  const root = fixtureRoot(t, { skills: [askMattEntry] }, { 'ask-matt': ASK_MATT_FILE })
+  const provider = createProvider(root)
+  const first = await provider.get({ name: 'ask-matt' })
+  const second = await provider.get({ name: 'ask-matt' })
+  assert.equal(second.content, first.content)
+  // A disk rewrite after the first get must not change the cached merged body.
+  writeFileSync(join(root, 'engineering/ask-matt/SKILL.md'), '---\nname: ask-matt\n---\nChanged on disk.\n')
+  const third = await provider.get({ name: 'ask-matt' })
+  assert.equal(third.content, first.content)
+})
+
+test('list and get pass a hidden invocation policy through unchanged', async (t) => {
+  const hidden = { ...alphaEntry, invocation: { modelInvocable: false, userInvocable: true } }
+  const root = fixtureRoot(t, { skills: [askMattEntry, hidden] })
+  const provider = createProvider(root)
+  const candidates = await provider.list()
+  const alpha = candidates.find((c) => c.name === 'alpha')
+  assert.deepEqual(alpha.invocation, { modelInvocable: false, userInvocable: true })
+  const loaded = await provider.get({ name: 'alpha' })
+  assert.deepEqual(loaded.invocation, { modelInvocable: false, userInvocable: true })
+  assert.ok(!loaded.content.includes('## 按需加载协议'))
+})
+
+test('get serves the vendored ask-matt body behind the protocol', async () => {
+  const provider = createProvider()
+  const skill = await provider.get({ name: 'ask-matt' })
+  assert.ok(skill.content.startsWith('## 按需加载协议'))
+  assert.ok(skill.content.includes('# Ask Matt'))
+  const disk = readFileSync(new URL('../skills/engineering/ask-matt/SKILL.md', import.meta.url), 'utf8')
+  const body = disk.slice(disk.indexOf('\n---\n', 3) + 5)
+  assert.ok(skill.content.endsWith(body))
 })

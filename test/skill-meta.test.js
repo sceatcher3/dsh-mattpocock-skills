@@ -7,12 +7,30 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
-import { parseFrontmatter, SkillMetaError, loadDescriptions, requireDescriptions, PROMOTED_BUCKETS } from '../tools/skill-meta.mjs'
+import { parseFrontmatter, SkillMetaError, loadDescriptions, requireDescriptions, PROMOTED_BUCKETS, ROUTER_SKILL, invocationFor, INVOCATION_POLICY } from '../tools/skill-meta.mjs'
 import { tempRoot, write } from '../test-helpers/fixture.mjs'
 
 // The promoted buckets per GLOSSARY.md / upstream plugin manifest (known-good literal).
 test('PROMOTED_BUCKETS is the promoted-bucket whitelist shared by build, validate and sync', () => {
   assert.deepEqual([...PROMOTED_BUCKETS], ['engineering', 'productivity'])
+})
+
+// Single-entry router policy (issue 01): known-good literals from the spec.
+const POLICY_NOTE = 'Single-entry router: only ask-matt is model-invocable; every other skill is user-invocable (/name) and the router loads it on demand via read. Upstream disable-model-invocation is recorded in upstreamModelInvocable.'
+
+test('ROUTER_SKILL is ask-matt, the single model-invocable entry', () => {
+  assert.equal(ROUTER_SKILL, 'ask-matt')
+})
+
+test('invocationFor keeps only the router model-invocable; everyone stays user-invocable', () => {
+  assert.deepEqual(invocationFor('ask-matt'), { modelInvocable: true, userInvocable: true })
+  assert.deepEqual(invocationFor('tdd'), { modelInvocable: false, userInvocable: true })
+  assert.deepEqual(invocationFor('grilling'), { modelInvocable: false, userInvocable: true })
+})
+
+test('INVOCATION_POLICY is the frozen single-entry policy block', () => {
+  assert.deepEqual(INVOCATION_POLICY, { modelInvocable: false, userInvocable: true, note: POLICY_NOTE })
+  assert.ok(Object.isFrozen(INVOCATION_POLICY))
 })
 
 test('parseFrontmatter returns fields and the verbatim body', () => {

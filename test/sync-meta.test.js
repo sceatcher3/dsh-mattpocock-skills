@@ -57,8 +57,14 @@ test('sync copies promoted skills and writes the manifest through the shared met
   assert.equal(alpha.descriptionZh, '阿尔法。')
   assert.equal(alpha.upstreamModelInvocable, false)
   assert.equal(alpha.argumentHint, '<target>')
-  assert.deepEqual(alpha.invocation, { modelInvocable: true, userInvocable: true })
+  assert.deepEqual(alpha.invocation, { modelInvocable: false, userInvocable: true })
   assert.equal(manifest.skills[1].upstreamModelInvocable, true)
+  assert.deepEqual(manifest.skills[1].invocation, { modelInvocable: false, userInvocable: true })
+  assert.deepEqual(manifest.invocationPolicy, {
+    modelInvocable: false,
+    userInvocable: true,
+    note: 'Single-entry router: only ask-matt is model-invocable; every other skill is user-invocable (/name) and the router loads it on demand via read. Upstream disable-model-invocation is recorded in upstreamModelInvocable.',
+  })
   assert.ok(!('argumentHint' in manifest.skills[1]))
   assert.match(result.stdout, /plugin version 1\.2\.3/)
   assert.match(result.stdout, /skills:\s+2 \(1 engineering, 1 productivity\)/)

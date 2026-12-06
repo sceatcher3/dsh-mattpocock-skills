@@ -6,9 +6,11 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+  INVOCATION_POLICY,
   NAME_RE,
   PROMOTED_BUCKETS,
   SkillMetaError,
+  invocationFor,
   parseFrontmatter as parseSharedFrontmatter,
   loadDescriptions as loadSharedDescriptions,
   requireDescriptions as requireSharedDescriptions,
@@ -58,7 +60,7 @@ function collect() {
         bucket,
         dir: `${bucket}/${name}`,
         description,
-        invocation: { modelInvocable: true, userInvocable: true },
+        invocation: invocationFor(name),
         upstreamModelInvocable: fields.get('disable-model-invocation') !== 'true',
        ...(argumentHint ? { argumentHint } : {}),
         ...(whenToUse ? { whenToUse } : {}),
@@ -130,11 +132,7 @@ const manifest = {
    repo: 'https://github.com/mattpocock/skills',
    license: 'MIT',
  },
-  invocationPolicy: {
-    modelInvocable: true,
-    userInvocable: true,
-    note: 'All shipped skills are both model- and user-invocable; upstream disable-model-invocation is recorded in upstreamModelInvocable.',
-  },
+  invocationPolicy: { ...INVOCATION_POLICY },
   count: skills.length,
   skills,
 }

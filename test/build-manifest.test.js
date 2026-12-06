@@ -74,14 +74,14 @@ test('fresh build emits the frozen manifest shape in bucket then alphabetical or
   })
   const result = runBuild(root)
   assert.equal(result.status, 0, result.stderr)
-  const invocation = { modelInvocable: true, userInvocable: true }
+  const invocation = { modelInvocable: false, userInvocable: true }
   const expected = {
     name: 'fixture-bundle',
     upstream: { repo: 'https://github.com/mattpocock/skills', license: 'MIT' },
     invocationPolicy: {
-      modelInvocable: true,
+      modelInvocable: false,
       userInvocable: true,
-      note: 'All shipped skills are both model- and user-invocable; upstream disable-model-invocation is recorded in upstreamModelInvocable.',
+      note: 'Single-entry router: only ask-matt is model-invocable; every other skill is user-invocable (/name) and the router loads it on demand via read. Upstream disable-model-invocation is recorded in upstreamModelInvocable.',
     },
     count: 3,
     skills: [
@@ -103,6 +103,43 @@ test('fresh build emits the frozen manifest shape in bucket then alphabetical or
     ],
   }
   assert.equal(readFileSync(join(root, 'skills', 'index.json'), 'utf8'), JSON.stringify(expected, null, 2) + '\n')
+})
+
+// Single-entry router policy (issue 01): literals from the spec, not the code.
+const SINGLE_ENTRY_POLICY = {
+  modelInvocable: false,
+  userInvocable: true,
+  note: 'Single-entry router: only ask-matt is model-invocable; every other skill is user-invocable (/name) and the router loads it on demand via read. Upstream disable-model-invocation is recorded in upstreamModelInvocable.',
+}
+const ROUTER_ZH = '工程技能路由器（Matt Pocock 流程）：实现功能、修疑难 bug、评审代码或 PR、写规格/拆工单、TDD、架构改进、访谈打磨方案、调研或复盘时，先加载它选出技能并按需读取正文。用户说「ask-matt」或问该用哪个流程时也用它。'
+
+test('single-entry policy: only ask-matt is model-invocable and upstream flags are kept', (t) => {
+  const root = fixturePackage(t, {
+    skills: {
+      'engineering/ask-matt/SKILL.md': skillMd('ask-matt', { extra: 'disable-model-invocation: true\n' }),
+      'engineering/alpha/SKILL.md': skillMd('alpha'),
+      'productivity/beta/SKILL.md': skillMd('beta', { extra: 'disable-model-invocation: true\n' }),
+    },
+    zh: { skills: { 'ask-matt': '路由器。', alpha: '阿尔法。', beta: '贝塔。' } },
+  })
+  const result = runBuild(root)
+  assert.equal(result.status, 0, result.stderr)
+  const manifest = JSON.parse(readFileSync(join(root, 'skills', 'index.json'), 'utf8'))
+  assert.deepEqual(manifest.invocationPolicy, SINGLE_ENTRY_POLICY)
+  const byName = new Map(manifest.skills.map((s) => [s.name, s]))
+  assert.deepEqual(byName.get('ask-matt').invocation, { modelInvocable: true, userInvocable: true })
+  assert.deepEqual(byName.get('alpha').invocation, { modelInvocable: false, userInvocable: true })
+  assert.deepEqual(byName.get('beta').invocation, { modelInvocable: false, userInvocable: true })
+  assert.equal(byName.get('ask-matt').upstreamModelInvocable, false)
+  assert.equal(byName.get('alpha').upstreamModelInvocable, true)
+  assert.equal(byName.get('beta').upstreamModelInvocable, false)
+})
+
+test('the real manifest carries the ask-matt router pointer from i18n/zh.json', () => {
+  const zh = JSON.parse(readFileSync(join(repoRoot, 'i18n', 'zh.json'), 'utf8'))
+  assert.equal(zh.skills['ask-matt'], ROUTER_ZH)
+  const manifest = JSON.parse(readFileSync(join(repoRoot, 'skills', 'index.json'), 'utf8'))
+  assert.equal(manifest.skills.find((s) => s.name === 'ask-matt').descriptionZh, ROUTER_ZH)
 })
 
 test('fails with readable errors for invalid skill metadata', async (t) => {
