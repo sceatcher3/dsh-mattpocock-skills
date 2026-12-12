@@ -68,6 +68,13 @@ try {
   })
   if (sync.status !== 0) throwWithExitCode(`re-sync failed (sync-from-checkout exit ${sync.status})`, sync.status ?? 1)
 
+  // The compact router is derived from the rebuilt manifest and the vendored
+  // ask-matt body. Rebuild it here so a re-sync cannot leave router/ stale.
+  if (existsSync(join(pkgRoot, 'tools', 'router-hints.json'))) {
+    const router = spawnSync(process.execPath, [join(here, 'build-router.mjs'), pkgRoot], { stdio: 'inherit' })
+    if (router.status !== 0) throwWithExitCode(`router rebuild failed (exit ${router.status})`, router.status ?? 1)
+  }
+
   const { upstream } = JSON.parse(readFileSync(join(pkgRoot, 'skills', 'index.json'), 'utf8'))
   const noticePath = join(pkgRoot, 'NOTICE.md')
   if (!existsSync(noticePath)) throwWithExitCode(`NOTICE.md not found at ${noticePath}`)

@@ -111,7 +111,7 @@ const SINGLE_ENTRY_POLICY = {
   userInvocable: true,
   note: 'Single-entry router: only ask-matt is model-invocable; every other skill is user-invocable (/name) and the router loads it on demand via read. Upstream disable-model-invocation is recorded in upstreamModelInvocable.',
 }
-const ROUTER_ZH = '工程技能路由器（Matt Pocock 流程）：实现功能、修疑难 bug、评审代码或 PR、写规格/拆工单、TDD、架构改进、访谈打磨方案、调研或复盘时，先加载它选出技能并按需读取正文。用户说「ask-matt」或问该用哪个流程时也用它。'
+const ROUTER_ZH = '工程技能路由：实现、调试、评审、规格、工单、TDD、架构、调研、访谈。'
 
 test('single-entry policy: only ask-matt is model-invocable and upstream flags are kept', (t) => {
   const root = fixturePackage(t, {

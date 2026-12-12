@@ -10,6 +10,7 @@ import { dirname, join, relative, sep } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { SkillMetaError, parseFrontmatter, loadDescriptions, requireDescriptions, PROMOTED_BUCKETS } from './skill-meta.mjs'
+import { renderRouter } from './build-router.mjs'
 import { walkFiles } from './walk.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -236,11 +237,56 @@ function checkPreviewSvgs() {
   }
 }
 
+/** The generated compact router must match its inputs byte-for-byte. */
+function checkRouter() {
+  const routerPath = join(root, 'router', 'index.md')
+  const hintsPath = join(root, 'tools', 'router-hints.json')
+  const flowsPath = join(root, 'tools', 'router-flows.json')
+  if (!existsSync(routerPath) || !existsSync(hintsPath) || !existsSync(flowsPath)) {
+    collectError('router: generated router inputs are missing (run npm run router)')
+    return
+  }
+  let rendered
+  try {
+    const manifest = JSON.parse(readFileSync(join(root, 'skills', 'index.json'), 'utf8'))
+    const routerBody = readFileSync(join(root, 'skills', 'engineering', 'ask-matt', 'SKILL.md'), 'utf8')
+    const hints = JSON.parse(readFileSync(hintsPath, 'utf8'))
+    const flows = JSON.parse(readFileSync(flowsPath, 'utf8'))
+    rendered = renderRouter({ manifest, routerBody, hints, flows, root })
+  } catch (error) {
+    collectError(`router: ${error instanceof Error ? error.message : String(error)}`)
+    return
+  }
+  if (readFileSync(routerPath, 'utf8') !== rendered.index) {
+    collectError('router/index.md is stale (run npm run router)')
+  }
+  const sectionsDir = join(root, 'router', 'sections')
+  if (!existsSync(sectionsDir)) {
+    collectError('router/sections is missing (run npm run router)')
+    return
+  }
+  const expected = new Set(rendered.sections.map((section) => section.slug + '.md'))
+  for (const section of rendered.sections) {
+    const file = join(sectionsDir, section.slug + '.md')
+    if (!existsSync(file)) {
+      collectError(`router/sections/${section.slug}.md is missing`)
+    } else if (readFileSync(file, 'utf8') !== section.content) {
+      collectError(`router/sections/${section.slug}.md is stale (run npm run router)`)
+    }
+  }
+  for (const file of readdirSync(sectionsDir)) {
+    if (file.endsWith('.md') && !expected.has(file)) {
+      collectError(`router/sections/${file} is not generated (run npm run router)`)
+    }
+  }
+}
+
 checkPackageFiles()
 const skills = collectDiskSkills()
 const descriptions = checkI18n(skills)
 checkManifest(skills, descriptions)
 checkLinks(skills)
+checkRouter()
 checkExecBits()
 checkPreviewSvgs()
 

@@ -2,13 +2,14 @@
 
 Matt Pocock's agent skills, packaged for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness).
 
-This bundle ships the 27 skills that upstream [mattpocock/skills](https://github.com/mattpocock/skills) promotes in its own plugin manifest (`skills/engineering` and `skills/productivity`), keeps every skill body and companion resource file intact, and registers them in the Harness skill registry under one provider named `mattpocock-skills`. Skill descriptions in the `/` menu and in the model's skill catalog are Chinese; every skill body stays in its upstream English.
+This bundle ships the 27 skills that upstream [mattpocock/skills](https://github.com/mattpocock/skills) promotes in its own plugin manifest (`skills/engineering` and `skills/productivity`), keeps every skill body and companion resource file intact, and registers them in the Harness skill registry under one provider named `mattpocock-skills`. The model-visible router is generated: `router/index.md` is a compact map (about 730 tokens) plus on-demand section files, so routing a workflow no longer pulls the 12.6k-character upstream body into context. Every skill body stays in its upstream English; `/` menu and catalog descriptions are Chinese, and the `ask-matt` pointer is a deliberately short Chinese line.
 
 ## What it registers
 
 - One skill provider: `mattpocock-skills`, source label `mattpocock-skills`, bundled precedence (rank 600).
-- 27 skills, each under its upstream name, each with its own folder as the resource base directory.
-- Only `ask-matt` is model-invocable (the `skill` tool and the session skill catalog); it is the single-entry router over the other 26 skills.
+- 27 skills, each under its upstream name, each with its own folder as the resource base directory; `ask-matt` uses the package root so its generated `router/` paths resolve.
+- Only `ask-matt` is model-invocable (the `skill` tool and the session skill catalog); it is the single-entry router over the other 26 skills. Its catalog entry is 37 tokens and its loaded body 727 tokens under the repository's token budget.
+- The upstream `skills/engineering/ask-matt/SKILL.md` stays verbatim; `router/index.md` and `router/sections/` are generated from it at build time.
 - Every skill is user-invocable (`/skill-name` in the Web composer), including the 26 hidden from the model catalog.
 
 Because the provider sits at bundled precedence, a project skill (`.dsh/skills/<name>`) or user skill (`~/.dsh/skills/<name>`) with the same name takes priority. That is the supported way to override one skill without forking the package.
@@ -56,7 +57,7 @@ Upstream marks user-invoked skills with `disable-model-invocation: true`. This p
 
 Full descriptions live in each `skills/<bucket>/<name>/SKILL.md` frontmatter and in `skills/index.json`; the Chinese text shown in the `/` menu and the skill catalog is stored in `i18n/zh.json` and carried in the manifest as `descriptionZh`.
 
-The Chinese summary is shown regardless of the UI language: the skill registry takes one description string per skill and exposes no locale parameter, so this port deliberately ships Chinese summaries for the `/` menu and the model catalog. The upstream English description stays in each `SKILL.md` frontmatter. An optional `when-to-use` frontmatter key is carried into the manifest as `whenToUse` and passed to the registry as extra routing guidance; no shipped skill sets it today.
+The Chinese summary is shown regardless of the UI language: the skill registry takes one description string per skill and exposes no locale parameter, so this port deliberately ships Chinese summaries for the `/` menu and the model catalog. The `ask-matt` pointer is shortened to keep the catalog line small while retaining the main trigger words (implementation, debugging, review, spec/tickets, TDD, architecture, research, interviews). The upstream English description stays in each `SKILL.md` frontmatter. An optional `when-to-use` frontmatter key is carried into the manifest as `whenToUse` and passed to the registry as extra routing guidance; no shipped skill sets it today.
 
 ## Install
 
@@ -85,7 +86,7 @@ Two details keep the provider visible after a restart:
 - `list()` is async on purpose. The registry wraps each `provider.list()` call with an abort-aware helper that calls `.then()` on the result whenever the caller passes an `AbortSignal` (the `skill` tool always does). A synchronous array is silently dropped with `skill provider "mattpocock-skills" skipped`.
 - Registration already invalidates the catalog cache, so `apply()` only calls `ctx.skills.registerProvider()`.
 
-The test suite covers the provider against fixture trees and the shipped manifest: 27 skills registered, only `ask-matt` model-invocable, and `ask-matt` loads its body with the loading protocol prepended.
+The test suite covers the provider against fixture trees and the shipped tree: 27 skills registered, only `ask-matt` model-invocable, the generated compact router served for `ask-matt`, and the protocol fallback for fixture roots that have no generated router.
 
 To remove it:
 
@@ -93,17 +94,24 @@ To remove it:
 dsh plugin --profile web remove dsh-mattpocock-skills
 ```
 
+## Compatibility
+
+The bundle declares no `engines.dsh` and no `@deepseek-ai/dsh-*` peer dependencies, so DSH does not preflight a version. The only runtime API used is `ctx.skills.registerProvider` with the provider contract (`name`, async `list`/`get`, candidate `rank`/`locator`, summary `invocation`/`resourceBase`); that contract is unchanged in `@deepseek-ai/dsh-skill` from `0.0.1-rc.5` through `0.3.0-rc.1`.
+
+`apply()` probes the method: a runtime without `skills.registerProvider` gets one warning and the plugin stays inert; a registry method that throws fails activation with the real error. Removing the gate means `dsh` 0.2.2, 0.3.x and future versions attempt the load. The remaining real floor is an older plugin manager that does not understand `dsh.bundle.patch`; verify such a profile with `npm pack` and a scratch install before relying on it. `RELEASING.md` carries the exact commands.
+
 ## Invoking a skill
 
-- Model: `skill({ name: "ask-matt" })` — the only skill in the model catalog. Its body opens with a loading protocol: pick a skill from the map, then `read` its `SKILL.md` at `../../<bucket>/<name>/SKILL.md` resolved against the resource base directory. The skill tool refuses the hidden skills.
+- Model: `skill({ name: "ask-matt" })` — the only skill in the model catalog. It returns the generated compact router: a skill list, flow chains and `router/sections/` pointers. Load a hidden skill with `read` at `skills/<bucket>/<name>/SKILL.md` relative to the package-root resource base; the skill tool refuses the hidden names.
 - User: type `/tdd` (or any skill name) in the composer; every skill stays user-invocable and arrives as a `<skill_content>` block.
-- Relative references inside a skill (`tests.md`, `scripts/hitl-loop.template.sh`) resolve against that skill's resource base directory.
+- `/ask-matt` shows the same compact router: the provider cannot distinguish a model load from a user invocation, so the full upstream body is reached through `skills/engineering/ask-matt/SKILL.md` and `router/sections/` rather than a second body.
+- Relative references inside a skill (`tests.md`, `scripts/hitl-loop.template.sh`) resolve against that skill's resource base directory. For `ask-matt` the base is the package root, so section paths are `router/sections/...`; the upstream detail directory is `skills/engineering/ask-matt/`.
 
 ## Layout
 
 ```
 dsh-mattpocock-skills/
-  index.js                 provider registration + ask-matt loading protocol
+  index.js                 provider registration + compact-router loading
   cordis.patch.yml         bundle patch (one insert row)
   package.json             dsh.bundle.patch, exports, icon
   icon.svg                 package artwork
@@ -113,7 +121,9 @@ dsh-mattpocock-skills/
   skills/index.json        generated skill manifest (27 entries)
   skills/engineering/...   upstream skill folders, verbatim
   skills/productivity/...  upstream skill folders, verbatim
-  tools/                   manifest generator and upstream re-sync script
+  router/index.md          generated compact model-visible router
+  router/sections/...      generated on-demand detail split from upstream ask-matt
+  tools/                   manifest/router generators, token report, sync and validator
 ```
 
 ## Invocation policy
@@ -122,7 +132,23 @@ The bundle ships a single-entry router. Only `ask-matt` is model-invocable, so t
 
 The policy is generated, not hand-maintained: `tools/skill-meta.mjs` exports the shared rule (`ROUTER_SKILL`, `invocationFor`, `INVOCATION_POLICY`), and both `tools/build-manifest.mjs` and `tools/sync-from-checkout.mjs` apply it, so `npm run sync` cannot reset it. To widen or narrow the model-visible set, edit that shared rule and regenerate the manifest.
 
-The loading protocol lives in `index.js` as a module constant and is prepended to `ask-matt`'s body at load time. The vendored `skills/engineering/ask-matt/SKILL.md` stays verbatim upstream, so re-syncs cannot clobber the protocol.
+`tools/build-router.mjs` generates `router/index.md` from the manifest, `tools/router-hints.json`, `tools/router-flows.json` and the vendored `ask-matt` body; `index.js` serves that generated body for `ask-matt`. The old protocol constant remains only as the fallback for fixture roots and package layouts without `router/index.md`. The vendored `skills/engineering/ask-matt/SKILL.md` stays verbatim upstream, and syncs cannot clobber the generated router because it lives outside `skills/`.
+
+## Token budget
+
+`npm run tokens` prints the model-visible surfaces; `npm run budget` fails when a surface exceeds `tools/token-budget.json`. The estimator is zero-dependency and CJK-aware (one token per CJK character, four other characters per token). DSH's own meter uses a flat four characters per token, which undercounts Chinese.
+
+Current measurements (CJK-aware estimate):
+
+| Surface | Tokens |
+| --- | ---: |
+| Catalog pointer (marginal) | 37 |
+| Router load (with wrapper) | 727 |
+| Largest skill body (`wayfinder`) | 3,159 |
+| Largest single-skill flow (router + `wayfinder`) | 3,886 |
+| Router sections total, loaded on demand | 3,124 |
+
+The old all-model-invocable catalog was 955 tokens; the single-pointer catalog was 92, and the shortened pointer is 37. A literal 100x cut is not reachable end-to-end: the router floor is a loading protocol plus 27 names (about 220 tokens) and a selected skill body is a few hundred to a few thousand tokens. The enforced budget above is the acceptance target. The largest single win is that every engineering flow loads the 727-token router instead of the 3,290-token upstream body.
 
 ## Upstream content: kept and dropped
 
@@ -147,15 +173,17 @@ npm run sync
 
 One command re-syncs the vendored skills: it shallow-clones `https://github.com/mattpocock/skills` into a temporary directory, records the clone HEAD as the sync-point commit, copies the promoted skill folders (minus `agents/`), regenerates `skills/index.json`, and updates the sync point (commit and date) in `NOTICE.md`. The temporary clone is removed when the command finishes.
 
+The wrapper also rebuilds `router/` from the new manifest and the vendored `ask-matt` body. A newly promoted skill needs both a Chinese description in `i18n/zh.json` and a short hint in `tools/router-hints.json`; otherwise the sync fails and names the missing skill. `npm run router` regenerates the router alone after a manifest-only change.
+
 To re-sync from an existing checkout instead of cloning — an offline copy, for example — pass `--upstream`:
 
 ```sh
 npm run sync -- --upstream /path/to/mattpocock-skills
 ```
 
-The sync reads the promoted skill list from the upstream `.claude-plugin/plugin.json` and reads `i18n/zh.json` before writing the manifest, so a newly promoted skill needs a Chinese description there; otherwise the command fails and names the missing skill. To regenerate only the manifest from the folders already present, run `npm run manifest`.
+The sync reads the promoted skill list from the upstream `.claude-plugin/plugin.json` and reads `i18n/zh.json` before writing the manifest. To regenerate only the manifest from the folders already present, run `npm run manifest`; then run `npm run router` and `npm run budget`.
 
-Review the diff, confirm that `skills/index.json` lists the expected skills, then reinstall or restart the bundle.
+Review the diff, confirm that `skills/index.json` lists the expected skills and `router/` reflects the same skill set, then reinstall or restart the bundle.
 
 ## License and attribution
 
@@ -165,7 +193,7 @@ MIT. The skill instructions are Copyright (c) 2026 Matt Pocock, redistributed fr
 
 Two GitHub Actions workflows live in `.github/workflows/`:
 
-- `ci.yml` runs on every push and pull request: `npm test`, `npm run validate`, a manifest rebuild that must leave `skills/index.json` byte-identical (`node tools/build-manifest.mjs` then `git diff --exit-code -- skills/index.json`), and an `npm pack` smoke test that checks the tarball contains the manifest, the provider entry and `package.json`. It uses Node 24; the package has zero dependencies and no lockfile, so no install step runs.
+- `ci.yml` runs on every push and pull request: `npm test`, `npm run validate`, a manifest rebuild that must leave `skills/index.json` byte-identical (`node tools/build-manifest.mjs` then `git diff --exit-code -- skills/index.json`), a router rebuild that must leave `router/` byte-identical, `npm run budget`, and an `npm pack` smoke test that checks the tarball contains the manifest, the router, the provider entry and `package.json`. It uses Node 24; the package has zero dependencies and no lockfile, so no install step runs. `release.yml` repeats the router and budget gates before creating the GitHub Release.
 - `upstream-drift.yml` runs monthly (1st of the month, 06:00 UTC) and can be triggered manually via `workflow_dispatch`. It captures `git ls-remote <upstream> HEAD` and compares it with `upstream.syncedFromCommit` in `skills/index.json` using `tools/check-upstream-drift.mjs`. On drift it opens an issue listing the sync point, upstream HEAD, a commit summary list fetched from the GitHub compare API (read-only against the public upstream repo, no clone) and a compare link; if the API is unavailable, the issue falls back to the compare link alone. If an open issue with the same title already exists, it comments there instead of opening a duplicate. It never opens a pull request: re-syncing stays a human-reviewed `npm run sync`. Permissions are minimal: `contents: read` for CI, `contents: read` plus `issues: write` for the drift workflow.
 
 The comparison itself is offline and unit-tested (`test/upstream-drift.test.js`, fixture files only). To dry-run it locally:

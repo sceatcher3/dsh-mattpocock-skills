@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const defaultSkillsRoot = join(here, 'skills')
+const defaultRouterIndex = join(here, 'router', 'index.md')
 
 const PROVIDER_NAME = 'mattpocock-skills'
 const SOURCE = 'mattpocock-skills'
@@ -84,27 +85,59 @@ function displayDescription(entry) {
   return entry.descriptionZh ?? entry.description
 }
 
-function candidateFor(entry, skillsRoot) {
-  const dir = join(skillsRoot, entry.dir)
-  return {
-    name: entry.name,
-   description: displayDescription(entry),
-    ...(entry.whenToUse === undefined ? {} : { whenToUse: entry.whenToUse }),
-   invocation: entry.invocation ?? { modelInvocable: true, userInvocable: true },
-   source: SOURCE,
-   provider: PROVIDER_NAME,
-   rank: BUNDLED_RANK,
-    locator: entry.dir,
-    path: join(dir, 'SKILL.md'),
-    resourceBase: { kind: 'directory', path: dir },
+function readRouter(routerPath) {
+  if (routerPath === undefined) return undefined
+  try {
+    return readFileSync(routerPath, 'utf8')
+  } catch (error) {
+    throw new Error(`dsh-mattpocock-skills: cannot read ${routerPath}: ${error instanceof Error ? error.message : String(error)}`)
   }
 }
 
-function buildProvider(skillsRoot) {
+function resourceBaseFor(entry, dir, routerBase) {
+  return entry.name === ROUTER_SKILL_NAME && routerBase !== undefined
+    ? routerBase
+    : { kind: 'directory', path: dir }
+}
+
+function candidateFor(entry, skillsRoot, routerBase) {
+  const dir = join(skillsRoot, entry.dir)
+  return {
+    name: entry.name,
+    description: displayDescription(entry),
+    ...(entry.whenToUse === undefined ? {} : { whenToUse: entry.whenToUse }),
+    invocation: entry.invocation ?? { modelInvocable: true, userInvocable: true },
+    source: SOURCE,
+    provider: PROVIDER_NAME,
+    rank: BUNDLED_RANK,
+    locator: entry.dir,
+    path: join(dir, 'SKILL.md'),
+    resourceBase: resourceBaseFor(entry, dir, routerBase),
+  }
+}
+
+function definitionFor(entry, skillsRoot, content, routerBase) {
+  const dir = join(skillsRoot, entry.dir)
+  return {
+    name: entry.name,
+    description: displayDescription(entry),
+    ...(entry.whenToUse === undefined ? {} : { whenToUse: entry.whenToUse }),
+    invocation: entry.invocation ?? { modelInvocable: true, userInvocable: true },
+    source: SOURCE,
+    provider: PROVIDER_NAME,
+    path: join(dir, 'SKILL.md'),
+    resourceBase: resourceBaseFor(entry, dir, routerBase),
+    content,
+  }
+}
+
+function buildProvider(skillsRoot, routerPath) {
   const manifest = loadManifest(skillsRoot)
   const entriesByName = new Map(manifest.skills.map((entry) => [entry.name, entry]))
+  const routerContent = readRouter(routerPath)
+  const routerBase = routerContent === undefined ? undefined : { kind: 'directory', path: here }
   const bodies = new Map()
-  const candidates = manifest.skills.map((entry) => candidateFor(entry, skillsRoot))
+  const candidates = manifest.skills.map((entry) => candidateFor(entry, skillsRoot, routerBase))
   const provider = {
     name: PROVIDER_NAME,
     // Async on purpose: the registry wraps list() with waitWithAbort(promise, signal),
@@ -116,44 +149,40 @@ function buildProvider(skillsRoot) {
     async get(candidate) {
       const entry = entriesByName.get(candidate.name)
       if (entry === undefined) return undefined
+      // The generated compact router replaces the 12.6k upstream body for ask-matt;
+      // the upstream file stays on disk as the section source and reference.
+      if (entry.name === ROUTER_SKILL_NAME && routerContent !== undefined) {
+        return definitionFor(entry, skillsRoot, routerContent, routerBase)
+      }
       let content = bodies.get(entry.dir)
       if (content === undefined) {
         const file = join(skillsRoot, entry.dir, 'SKILL.md')
         content = stripFrontmatter(await readFile(file, 'utf8'))
         bodies.set(entry.dir, content)
       }
-      // Cache stores the raw stripped body; the router protocol is prepended
-      // per get() so repeated calls stay stable and other bodies are untouched.
+      // Fallback for provider instances without a generated router (fixtures and
+      // older package layouts): prepend the on-demand loading protocol.
       if (entry.name === ROUTER_SKILL_NAME) {
         content = ROUTER_PROTOCOL + '\n\n' + content
       }
-      const dir = join(skillsRoot, entry.dir)
-      return {
-        name: entry.name,
-        description: displayDescription(entry),
-        ...(entry.whenToUse === undefined ? {} : { whenToUse: entry.whenToUse }),
-        invocation: entry.invocation ?? { modelInvocable: true, userInvocable: true },
-        source: SOURCE,
-        provider: PROVIDER_NAME,
-        path: join(dir, 'SKILL.md'),
-        resourceBase: { kind: 'directory', path: dir },
-        content,
-      }
+      return definitionFor(entry, skillsRoot, content, routerBase)
     },
   }
   return { provider, manifest }
 }
 
 /**
- * Internal factory: build the skill provider against a skills root. Defaults to
- * the vendored skills shipped with this package; tests point it at fixture trees
- * in temporary directories. Throws synchronously when the manifest is invalid.
+ * Internal factory: build the skill provider against a skills root. The
+ * generated compact router is used for the default vendored root; fixture
+ * roots (and explicit routerPath arguments) cover the fallback and generated
+ * paths in tests. Throws synchronously when the manifest is invalid.
  */
-export function createProvider(skillsRoot = defaultSkillsRoot) {
-  return buildProvider(skillsRoot).provider
+export function createProvider(skillsRoot = defaultSkillsRoot, routerPath = undefined) {
+  const effectiveRouter = routerPath ?? (skillsRoot === defaultSkillsRoot ? defaultRouterIndex : undefined)
+  return buildProvider(skillsRoot, effectiveRouter).provider
 }
 
-const { provider, manifest } = buildProvider(defaultSkillsRoot)
+const { provider, manifest } = buildProvider(defaultSkillsRoot, defaultRouterIndex)
 
 /** Cordis plugin name. */
 export const name = 'mattpocock-skills'
@@ -165,6 +194,11 @@ export const inject = ['skills']
  * layer; the registry disposes it with this plugin's fiber.
  */
 export function apply(ctx) {
-  ctx.skills.registerProvider(() => provider)
-  ctx.logger.info(`[dsh-mattpocock-skills] registered ${manifest.skills.length} skills (upstream ${manifest.upstream?.version ?? 'unknown'})`)
+  const registry = ctx.skills
+  if (typeof registry?.registerProvider !== 'function') {
+    ctx.logger?.warn?.('[dsh-mattpocock-skills] skills.registerProvider is unavailable on this DSH runtime; plugin inactive')
+    return
+  }
+  registry.registerProvider(() => provider)
+  ctx.logger?.info?.(`[dsh-mattpocock-skills] registered ${manifest.skills.length} skills (upstream ${manifest.upstream?.version ?? 'unknown'})`)
 }

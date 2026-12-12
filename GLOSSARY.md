@@ -21,7 +21,7 @@ The upstream commit recorded in NOTICE.md from which the vendored skills were la
 _Avoid_: version pin, upstream version
 
 **Re-sync**:
-The operation that copies promoted skills from an upstream checkout and regenerates the manifest.
+The operation that copies promoted skills from an upstream checkout, regenerates the manifest and rebuilds the compact router.
 _Avoid_: update, upgrade
 
 **Drift**:
@@ -45,5 +45,13 @@ Whether a skill is model-invocable, user-invocable, or both; this package ships 
 _Avoid_: permissions, access
 
 **Router**:
-The single model-invocable skill, ask-matt: its map names every other skill and when to reach it, and its loading protocol tells the model how to read a hidden skill's body on demand.
+The single model-invocable skill, ask-matt. The model-visible body is the generated compact router (`router/index.md`), which names every other skill, gives short flow chains and points at on-demand section files; the vendored `skills/engineering/ask-matt/SKILL.md` remains the upstream source those files are generated from.
 _Avoid_: entry point, dispatcher
+
+**Router section**:
+A generated copy of one upstream `##` section under `router/sections/`, read only when the current phase needs the detail.
+_Avoid_: split skill, partial skill
+
+**Token budget**:
+The per-surface token ceilings in `tools/token-budget.json`, enforced by `tools/token-report.mjs --check` in CI and release.
+_Avoid_: token target, context budget

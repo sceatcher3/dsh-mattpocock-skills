@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "flows": [
+    {
+      "name": "idea → ship",
+      "primary": "grill-with-docs",
+      "steps": [
+        "grill-with-docs",
+        "to-spec",
+        "to-tickets",
+        "implement",
+        "retro"
+      ]
+    },
+    {
+      "name": "收到的 issue / PR",
+      "primary": "triage",
+      "steps": [
+        "triage",
+        "to-spec",
+        "implement"
+      ]
+    },
+    {
+      "name": "疑难 bug",
+      "primary": "diagnosing-bugs",
+      "steps": [
+        "diagnosing-bugs"
+      ]
+    },
+    {
+      "name": "大而模糊的工作",
+      "primary": "wayfinder",
+      "steps": [
+        "wayfinder",
+        "to-spec",
+        "to-tickets"
+      ]
+    },
+    {
+      "name": "架构维护",
+      "primary": "improve-codebase-architecture",
+      "steps": [
+        "improve-codebase-architecture",
+        "codebase-design"
+      ]
+    },
+    {
+      "name": "交接",
+      "primary": "handoff",
+      "steps": [
+        "handoff"
+      ]
+    },
+    {
+      "name": "教学",
+      "primary": "teach",
+      "steps": [
+        "teach"
+      ]
+    },
+    {
+      "name": "写 agent 文档",
+      "primary": "writing-for-agents",
+      "steps": [
+        "writing-for-agents"
+      ]
+    }
+  ]
+}

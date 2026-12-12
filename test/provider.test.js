@@ -10,6 +10,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { apply, createProvider, inject, name as pluginName } from '../index.js'
 import { tempRoot, write } from '../test-helpers/fixture.mjs'
 
@@ -59,6 +60,8 @@ test('apply registers the mattpocock-skills provider through the skills registry
 })
 
 // The 27 promoted skills, in manifest order (known-good literal, ticket 01).
+const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)))
+
 const PROMOTED_NAMES = [
   'ask-matt', 'diagnosing-bugs', 'grill-with-docs', 'triage',
   'improve-codebase-architecture', 'setup-matt-pocock-skills', 'tdd', 'to-spec',
@@ -86,7 +89,7 @@ test('list returns the 27 promoted skills with the frozen candidate contract', a
       : { modelInvocable: false, userInvocable: true })
     assert.equal(c.locator, entry.dir)
     assert.equal(c.resourceBase.kind, 'directory')
-    assert.equal(c.resourceBase.path, dirname(c.path))
+    assert.equal(c.resourceBase.path, c.name === 'ask-matt' ? repoRoot : dirname(c.path))
     assert.ok(existsSync(c.path), `${c.name}: SKILL.md exists`)
   }
   const askMatt = candidates.find((c) => c.name === 'ask-matt')
@@ -260,12 +263,15 @@ test('list and get pass a hidden invocation policy through unchanged', async (t)
   assert.ok(!loaded.content.includes('## 按需加载协议'))
 })
 
-test('get serves the vendored ask-matt body behind the protocol', async () => {
+test('get serves the generated compact router for ask-matt', async () => {
   const provider = createProvider()
   const skill = await provider.get({ name: 'ask-matt' })
-  assert.ok(skill.content.startsWith('## 按需加载协议'))
-  assert.ok(skill.content.includes('# Ask Matt'))
+  const router = readFileSync(new URL('../router/index.md', import.meta.url), 'utf8')
+  assert.equal(skill.content, router)
+  assert.ok(skill.content.startsWith('# Ask Matt'))
+  assert.ok(skill.content.includes('Read `skills/<bucket>/<name>/SKILL.md`'))
+  assert.equal(skill.resourceBase.path, repoRoot)
   const disk = readFileSync(new URL('../skills/engineering/ask-matt/SKILL.md', import.meta.url), 'utf8')
   const body = disk.slice(disk.indexOf('\n---\n', 3) + 5)
-  assert.ok(skill.content.endsWith(body))
+  assert.ok(!skill.content.includes(body), 'the 12.6k upstream body is not inlined into the catalog load')
 })

@@ -35,6 +35,14 @@ suite, and CI; do not restate them here. See issue 10.
   timestamps. Reason: CI asserts `git diff --exit-code` on the rebuild, so any
   nondeterminism surfaces as a false failure on every unrelated commit.
 
+## Generated artifacts
+
+- `skills/index.json`, `router/index.md` and `router/sections/*.md` are generated;
+  never hand-edit them. Run `npm run manifest` / `npm run router` and commit the
+  result. Reason: the validator rebuilds the router in memory and CI requires a
+  clean diff, so a hand edit is either immediately rejected or silently lost on
+  the next sync.
+
 ## Validator vs sync
 
 - The validator and the sync script may check links differently — treat that

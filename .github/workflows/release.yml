@@ -34,6 +34,16 @@ jobs:
         shell: bash
         run: npm run validate
 
+      - name: Router rebuild must be byte-identical
+        shell: bash
+        run: |
+          node tools/build-router.mjs
+          git diff --exit-code -- router
+
+      - name: Token budget
+        shell: bash
+        run: node tools/token-report.mjs --check
+
       - name: Create GitHub Release
         shell: bash
         env:
