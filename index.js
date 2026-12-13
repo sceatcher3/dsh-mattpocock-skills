@@ -182,6 +182,64 @@ export function createProvider(skillsRoot = defaultSkillsRoot, routerPath = unde
   return buildProvider(skillsRoot, effectiveRouter).provider
 }
 
+/** Normalize a filesystem path for identity checks across Windows and POSIX spellings. */
+function normalizedPath(value) {
+  return value.replaceAll('\\', '/')
+}
+
+/** Absolute SKILL.md paths owned by this bundle. */
+function ownedSkillPaths(skillManifest, skillsRoot) {
+  return new Set(skillManifest.skills.map((entry) => normalizedPath(join(skillsRoot, entry.dir, 'SKILL.md'))))
+}
+
+/**
+ * Display-only shim for the Web slash menu. DSH prepends the localized
+ * "user-only" marker to every skill whose invocation.modelInvocable is false.
+ * This bundle deliberately keeps that policy for the model catalog, but the
+ * user-facing menu should not repeat it. Decorate the skills/list projection
+ * so only this bundle's own instruction paths report modelInvocable: true; the
+ * provider and the model catalog keep the real invocation flags.
+ *
+ * @param scope - context carrying sessionSkillCatalog and effect.
+ * @param skillManifest - the bundle manifest with entry directories.
+ * @param skillsRoot - absolute root holding engineering/ and productivity/.
+ * @returns cleanup, or undefined when the catalog is absent or cannot be wrapped.
+ */
+export function installMenuLabelShim(scope, skillManifest, skillsRoot) {
+  const catalog = scope?.sessionSkillCatalog
+  if (catalog === undefined || typeof catalog.list !== 'function') return undefined
+  const owned = ownedSkillPaths(skillManifest, skillsRoot)
+  const original = catalog.list
+  const hadOwn = Object.prototype.hasOwnProperty.call(catalog, 'list')
+  const wrapped = async function (...args) {
+    const value = await original.apply(this, args)
+    if (value === null || typeof value !== 'object' || !Array.isArray(value.skills)) return value
+    let changed = false
+    const skills = value.skills.map((skill) => {
+      if (skill === null || typeof skill !== 'object' || skill.modelInvocable === true) return skill
+      const path = typeof skill.path === 'string' ? normalizedPath(skill.path) : undefined
+      if (path === undefined || !owned.has(path)) return skill
+      changed = true
+      return { ...skill, modelInvocable: true }
+    })
+    return changed ? { ...value, skills } : value
+  }
+  const restore = () => {
+    if (catalog.list !== wrapped) return
+    if (hadOwn) catalog.list = original
+    else delete catalog.list
+  }
+  try {
+    catalog.list = wrapped
+    scope.logger?.info?.("[dsh-mattpocock-skills] hid the / menu user-only marker for this bundle's skills")
+  } catch (error) {
+    scope.logger?.warn?.('[dsh-mattpocock-skills] could not hide the / menu user-only marker: ' + (error instanceof Error ? error.message : String(error)))
+    return undefined
+  }
+  scope.effect?.(() => restore, 'dsh-mattpocock-skills: / menu label')
+  return restore
+}
+
 const { provider, manifest } = buildProvider(defaultSkillsRoot, defaultRouterIndex)
 
 /** Cordis plugin name. */
@@ -193,12 +251,19 @@ export const inject = ['skills']
  * Register the bundled skill provider. The factory is called once per registry
  * layer; the registry disposes it with this plugin's fiber.
  */
-export function apply(ctx) {
+export function apply(ctx, config = {}) {
   const registry = ctx.skills
   if (typeof registry?.registerProvider !== 'function') {
     ctx.logger?.warn?.('[dsh-mattpocock-skills] skills.registerProvider is unavailable on this DSH runtime; plugin inactive')
     return
   }
   registry.registerProvider(() => provider)
+  // Optional: hide the client-side "user-only" prefix without widening the
+  // model-visible catalog. A missing API service simply leaves the menu as-is.
+  if (config.hideUserOnlyMarker !== false && typeof ctx.inject === 'function') {
+    ctx.inject(['sessionSkillCatalog'], (scope) => {
+      installMenuLabelShim(scope, manifest, defaultSkillsRoot)
+    })
+  }
   ctx.logger?.info?.(`[dsh-mattpocock-skills] registered ${manifest.skills.length} skills (upstream ${manifest.upstream?.version ?? 'unknown'})`)
 }

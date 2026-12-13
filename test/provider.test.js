@@ -148,11 +148,11 @@ test('get caches bodies: a second call is a cache hit', async (t) => {
   assert.equal(second.content, 'Cached body.\n')
 })
 
-test('get serves the full vendored tdd body (README offline verification: 3440 characters)', async () => {
+test('get serves the full vendored tdd body (README offline verification: 3737 characters)', async () => {
   const provider = createProvider()
   const skill = await provider.get({ name: 'tdd' })
   assert.equal(skill.name, 'tdd')
-  assert.equal(skill.content.length, 3440)
+  assert.equal(skill.content.length, 3737)
   // The vendored body keeps its leading blank line verbatim after the frontmatter.
   assert.ok(skill.content.startsWith('\n# Test-Driven Development'))
   assert.ok(!skill.content.startsWith('---'))

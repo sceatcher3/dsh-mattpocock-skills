@@ -55,7 +55,7 @@ function checkPackageFiles() {
     collectError(`package.json: ${error.message}`)
     return
   }
-  const files = walkFiles(root, { skip: new Set(['.git', 'node_modules']), posix: true })
+  const files = walkFiles(root, { skip: new Set(['.git', 'node_modules', '.scratch']), posix: true })
   const matches = (pattern) => files.some((file) => matchSegments(pattern.split('/'), file.split('/')))
   for (const declared of pkg.files ?? []) {
     if (declared.includes('*')) {
@@ -210,7 +210,7 @@ function checkExecBits() {
       collectError(`${path}: git index mode ${mode}, expected 100755 (fix: git update-index --chmod=+x ${path})`)
     }
   }
-  for (const file of walkFiles(root, { skip: new Set(['.git', 'node_modules']), posix: true })) {
+  for (const file of walkFiles(root, { skip: new Set(['.git', 'node_modules', '.scratch']), posix: true })) {
     if (file.endsWith('.sh') && !modes.has(file)) collectError(`${file}: shell helper is not tracked in the git index`)
   }
 }

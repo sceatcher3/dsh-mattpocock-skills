@@ -55,3 +55,11 @@ _Avoid_: split skill, partial skill
 **Token budget**:
 The per-surface token ceilings in `tools/token-budget.json`, enforced by `tools/token-report.mjs --check` in CI and release.
 _Avoid_: token target, context budget
+
+**User-only marker**:
+The client-side "仅用户" prefix DSH's `/` menu adds to a skill whose projection says `modelInvocable: false`.
+_Avoid_: badge, tag
+
+**Menu label shim**:
+The host-side decorator over the user-facing `skills/list` projection that hides the user-only marker for this bundle's own `SKILL.md` paths; it changes neither the provider policy nor the model catalog.
+_Avoid_: policy override, catalog filter

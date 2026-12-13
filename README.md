@@ -132,6 +132,10 @@ The bundle ships a single-entry router. Only `ask-matt` is model-invocable, so t
 
 The policy is generated, not hand-maintained: `tools/skill-meta.mjs` exports the shared rule (`ROUTER_SKILL`, `invocationFor`, `INVOCATION_POLICY`), and both `tools/build-manifest.mjs` and `tools/sync-from-checkout.mjs` apply it, so `npm run sync` cannot reset it. To widen or narrow the model-visible set, edit that shared rule and regenerate the manifest.
 
+### Slash-menu label
+
+DSH's `/` menu prefixes the localized "user-only" marker to every skill whose `modelInvocable` is false. This bundle intentionally keeps that policy, so `index.js` decorates the user-facing `skills/list` projection instead: only this bundle's own `SKILL.md` paths report `modelInvocable: true`, while the registry and the model catalog keep the real 26 user-only skills. The decorator changes no invocation behavior and is guarded to stay inert when the API service is absent. Set `hideUserOnlyMarker: false` on the bundle row in a profile patch to restore the marker. See [ADR-0005](docs/adr/0005-hide-user-only-menu-marker.md).
+
 `tools/build-router.mjs` generates `router/index.md` from the manifest, `tools/router-hints.json`, `tools/router-flows.json` and the vendored `ask-matt` body; `index.js` serves that generated body for `ask-matt`. The old protocol constant remains only as the fallback for fixture roots and package layouts without `router/index.md`. The vendored `skills/engineering/ask-matt/SKILL.md` stays verbatim upstream, and syncs cannot clobber the generated router because it lives outside `skills/`.
 
 ## Token budget
@@ -144,9 +148,9 @@ Current measurements (CJK-aware estimate):
 | --- | ---: |
 | Catalog pointer (marginal) | 37 |
 | Router load (with wrapper) | 727 |
-| Largest skill body (`wayfinder`) | 3,159 |
-| Largest single-skill flow (router + `wayfinder`) | 3,886 |
-| Router sections total, loaded on demand | 3,124 |
+| Largest skill body (`wayfinder`) | 3,162 |
+| Largest single-skill flow (router + `wayfinder`) | 3,889 |
+| Router sections total, loaded on demand | 3,125 |
 
 The old all-model-invocable catalog was 955 tokens; the single-pointer catalog was 92, and the shortened pointer is 37. A literal 100x cut is not reachable end-to-end: the router floor is a loading protocol plus 27 names (about 220 tokens) and a selected skill body is a few hundred to a few thousand tokens. The enforced budget above is the acceptance target. The largest single win is that every engineering flow loads the 727-token router instead of the 3,290-token upstream body.
 
@@ -159,7 +163,7 @@ Kept:
 
 Dropped:
 
-- The `in-progress` (7 skills) and `misc` (4 skills) buckets. Upstream does not promote them in its own plugin manifest; its README calls `in-progress` beta material.
+- The `in-progress` (9 skills) and `misc` (4 skills) buckets. Upstream does not promote them in its own plugin manifest; its README calls `in-progress` beta material.
 - Each skill's `agents/openai.yaml`. That file carries Codex and Claude Code display and invocation metadata; the Harness registry receives the same information from this package's manifest.
 - Upstream `docs/`, marketplace manifests, and install instructions for other agents.
 
